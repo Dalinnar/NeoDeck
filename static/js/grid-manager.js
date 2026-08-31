@@ -89,42 +89,54 @@ class GridManager {
     });
   }
 
-  createButtons(pageData) {
-    const container = document.querySelector(".buttons-container");
-    if (!container) return;
-    console.log("buttonData:")
-    console.log(pageData.buttons)
+createButtons(pageData) {
+  const container = document.querySelector(".buttons-container");
+  if (!container) return;
+  console.log("buttonData:")
+  console.log(pageData.buttons)
 
-    if (pageData.buttons.length === 0) {
-      const hint = document.createElement("div");
-      hint.className = "empty-grid-hint";
-      hint.innerHTML = getTranslation("EMPTY_GRID_HINT")
-      Object.assign(hint.style, {
-        position: "absolute",
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        color: "rgba(255,255,255,0.5)",
-        fontSize: "1.5rem",
-        textAlign: "center",
-        pointerEvents: "none",
-        background: "none",
-        zIndex: "1"
-      });
-      container.appendChild(hint);
-    }
-
-    pageData.buttons.forEach((buttonData, index) => {
-      const button = ButtonFactory.createButton(buttonData, index);
-      const element = button.createElement();
-
-      if (element) {
-        container.appendChild(element);
-        this.occupiedPositions.add(`${buttonData.row}-${buttonData.column}`);
-      }
+  if (pageData.buttons.length === 0) {
+    const hint = document.createElement("div");
+    hint.className = "empty-grid-hint";
+    hint.innerHTML = getTranslation("EMPTY_GRID_HINT")
+    Object.assign(hint.style, {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%, -50%)",
+      color: "rgba(255,255,255,0.5)",
+      fontSize: "1.5rem",
+      textAlign: "center",
+      pointerEvents: "none",
+      background: "none",
+      zIndex: "1"
     });
+    container.appendChild(hint);
   }
 
+  pageData.buttons.forEach((buttonData, index) => {
+    const button = ButtonFactory.createButton(buttonData, index);
+    const element = button.createElement();
+
+    if (element) {
+      container.appendChild(element);
+      this.markOccupied(buttonData);
+    }
+  });
+}
+
+markOccupied(buttonData) {
+  const startRow = Number(buttonData.row);
+  const endRow = Number(buttonData.endrow ?? buttonData.row);
+  const startCol = Number(buttonData.column);
+  const endCol = Number(buttonData.endcolumn ?? buttonData.column);
+
+  for (let r = startRow; r <= endRow; r++) {
+    for (let c = startCol; c <= endCol; c++) {
+      this.occupiedPositions.add(`${r}-${c}`);
+    }
+  }
+}
   fillEmptyGridCells(rows, cols) {
     const container = document.querySelector(".buttons-container");
     if (!container) return;
@@ -494,6 +506,7 @@ class SliderButton extends BaseButton {
       if (data) {
         range.value = data;
         if (this.knob) this.updateKnobRotation(this.knob, data);
+        if (this.sliderTrack) this.updateSliderFill(data);
       }
     });
 
@@ -510,15 +523,19 @@ class SliderButton extends BaseButton {
     if (isSquare) {
       this.createKnob(range);
     } else {
-      this.applySliderOrientation(range);
-      this.setupSliderEvents(range);
+      range.style.display = "none";
       this.element.appendChild(range);
+      this.createTrack(range);
     }
   }
 
   createKnob(range) {
     range.style.display = "none";
     this.element.appendChild(range);
+
+    const knobOuter = document.createElement("div");
+    knobOuter.classList.add("knob-outer");
+    this.knobOuter = knobOuter;
 
     const knob = document.createElement("div");
     this.knob = knob;
@@ -546,14 +563,18 @@ class SliderButton extends BaseButton {
 
     knobInner.appendChild(knobDot);
     knob.appendChild(knobInner);
+    knobOuter.appendChild(knob);
 
     const knobLabel = document.createElement("div");
     knobLabel.classList.add("knob-label");
     knobLabel.textContent = range.value || range.min || 0;
     this.knobLabel = knobLabel;
 
-    this.element.appendChild(knob);
+    this.element.appendChild(knobOuter);
     this.element.appendChild(knobLabel);
+
+    // paint the ring immediately, don't wait for the async fetch
+    this.updateKnobRotation(knob, range.value || this.data.min || 0);
 
     this.setupKnobEvents(knob, range);
   }
@@ -561,8 +582,17 @@ class SliderButton extends BaseButton {
   updateKnobRotation(knob, value) {
     const min = parseFloat(this.data.min) || 0;
     const max = parseFloat(this.data.max) || 100;
-    const angle = ((value - min) / (max - min)) * 270 - 135;
+    const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+    const angle = (pct / 100) * 270 - 135;
+
     knob.querySelector(".knob-inner").style.transform = `rotate(${angle}deg)`;
+
+    const outer = knob.parentElement; // .knob-outer
+    if (outer) {
+      const hue = (pct / 100) * 120; // 0 = red, 120 = green
+      outer.style.setProperty("--pct", pct);
+      outer.style.setProperty("--ring-color", `hsl(${hue}, 75%, 50%)`);
+    }
 
     if (this.knobLabel) {
       this.knobLabel.textContent = Math.round(value);
@@ -577,6 +607,7 @@ class SliderButton extends BaseButton {
     this.premuteValue = null;
 
     const toggleMute = () => {
+      const outer = knob.parentElement;
       if (!this.isMuted) {
         this.premuteValue = parseFloat(range.value);
         this.isMuted = true;
@@ -584,6 +615,7 @@ class SliderButton extends BaseButton {
         this.updateKnobRotation(knob, 0);
         request_data(this.data.command + " 0");
         knob.classList.add("knob--muted");
+        if (outer) outer.classList.add("knob-outer--muted");
       } else {
         const restore = this.premuteValue ?? parseFloat(this.data.max) / 2;
         this.isMuted = false;
@@ -591,6 +623,7 @@ class SliderButton extends BaseButton {
         this.updateKnobRotation(knob, restore);
         request_data(this.data.command + " " + restore);
         knob.classList.remove("knob--muted");
+        if (outer) outer.classList.remove("knob-outer--muted");
       }
     };
 
@@ -664,35 +697,94 @@ class SliderButton extends BaseButton {
     }, { passive: false });
   }
 
-  applySliderOrientation(range) {
+  createTrack(range) {
     const rowSpan = (this.data.endrow || this.data.row) - this.data.row;
     const colSpan = (this.data.endcolumn || this.data.column) - this.data.column;
     const isVertical = rowSpan > colSpan;
 
-    if (isVertical) {
-      range.style.width = "var(--lever-long)";
-      range.style.height = "100%";
-      range.classList.remove("horizontal");
-      range.classList.add("vertical", "slider");
-    } else {
-      range.style.width = "100%";
-      range.style.height = "var(--lever-long)";
-      range.classList.remove("vertical");
-      range.classList.add("horizontal", "slider");
-    }
+    const track = document.createElement("div");
+    track.classList.add("slider-track", isVertical ? "vertical" : "horizontal");
+    this.sliderTrack = track;
+    this.sliderIsVertical = isVertical;
 
-    range.style.zIndex = "2";
+    const fill = document.createElement("div");
+    fill.classList.add("slider-fill");
+
+    const thumb = document.createElement("div");
+    thumb.classList.add("slider-thumb");
+
+    const bubble = document.createElement("div");
+    bubble.classList.add("slider-bubble");
+    this.sliderBubble = bubble;
+
+    track.appendChild(fill);
+    track.appendChild(thumb);
+    track.appendChild(bubble);
+    this.element.appendChild(track);
 
     if (this.data.btn_text) {
       this.element.style.flexDirection = "column-reverse";
-      range.style.marginBottom = "10px";
+      track.style.marginBottom = "10px";
+    }
+
+    this.updateSliderFill(range.value || this.data.min || 0);
+    this.setupTrackEvents(track, range, isVertical);
+  }
+
+  updateSliderFill(value) {
+    const min = parseFloat(this.data.min) || 0;
+    const max = parseFloat(this.data.max) || 100;
+    const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+    const hue = (pct / 100) * 120; // 0 = red, 120 = green
+
+    this.sliderTrack.style.setProperty("--pct", pct);
+    this.sliderTrack.style.setProperty("--fill-color", `hsl(${hue}, 75%, 50%)`);
+
+    if (this.sliderBubble) {
+      this.sliderBubble.textContent = Math.round(value);
     }
   }
 
-  setupSliderEvents(range) {
-    range.addEventListener("change", () => {
+  setupTrackEvents(track, range, isVertical) {
+    const min = parseFloat(this.data.min) || 0;
+    const max = parseFloat(this.data.max) || 100;
+
+    const valueFromEvent = (e) => {
+      const rect = track.getBoundingClientRect();
+      let pct = isVertical
+        ? 1 - (e.clientY - rect.top) / rect.height
+        : (e.clientX - rect.left) / rect.width;
+      pct = Math.min(1, Math.max(0, pct));
+      return min + pct * (max - min);
+    };
+
+    const onPointerDown = (e) => {
+      track.setPointerCapture(e.pointerId);
+      track.classList.add("slider-track--dragging");
+      const value = valueFromEvent(e);
+      range.value = value;
+      this.updateSliderFill(value);
+      e.preventDefault();
+    };
+
+    const onPointerMove = (e) => {
+      if (!track.hasPointerCapture(e.pointerId)) return;
+      const value = valueFromEvent(e);
+      range.value = value;
+      this.updateSliderFill(value);
+    };
+
+    const onPointerUp = (e) => {
+      if (!track.hasPointerCapture(e.pointerId)) return;
+      track.releasePointerCapture(e.pointerId);
+      track.classList.remove("slider-track--dragging");
       request_data(this.data.command + " " + range.value);
-    });
+    };
+
+    track.addEventListener("pointerdown", onPointerDown);
+    track.addEventListener("pointermove", onPointerMove);
+    track.addEventListener("pointerup", onPointerUp);
+    track.addEventListener("pointercancel", onPointerUp);
   }
 }
 
