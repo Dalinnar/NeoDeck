@@ -3,6 +3,7 @@ import locale
 import json
 import copy
 from app.utils.working_dir import get_base_dir
+from app.utils.logger import log
 
 BASE_DIR = get_base_dir()
 CONFIG_DIR = os.path.join(BASE_DIR, ".config")
@@ -186,8 +187,25 @@ def _invalidate_cache():
     _cache = None
 
 
+def _coerce_value(default_value, override_value):
+    if type(override_value) is type(default_value):
+        return override_value
+
+    is_bool = isinstance(default_value, bool) or isinstance(override_value, bool)
+    if not is_bool and isinstance(default_value, (int, float)) and isinstance(override_value, (int, float)):
+        return type(default_value)(override_value)
+
+    log.debug(
+        f"Settings: saved value {override_value!r} ({type(override_value).__name__}) "
+        f"no longer matches the expected type ({type(default_value).__name__}); "
+        f"using the default instead."
+    )
+    return default_value
+
+
 def _apply_overrides(defaults: dict, overrides: dict) -> dict:
     result = copy.deepcopy(defaults)
+
     for key, default_value in defaults.items():
         if key not in overrides:
             continue
@@ -196,13 +214,18 @@ def _apply_overrides(defaults: dict, overrides: dict) -> dict:
             result[key] = _apply_overrides(default_value, override_value)
         elif isinstance(default_value, dict) or isinstance(override_value, dict):
             result[key] = copy.deepcopy(override_value)
-        elif type(override_value) is type(default_value):
-            result[key] = override_value
+        else:
+            result[key] = _coerce_value(default_value, override_value)
+    for key, override_value in overrides.items():
+        if key not in defaults:
+            result[key] = copy.deepcopy(override_value)
+
     return result
 
 
 def _compute_delta(defaults: dict, resolved: dict) -> dict:
     delta = {}
+
     for key, default_value in defaults.items():
         resolved_value = resolved.get(key)
         if isinstance(default_value, dict) and isinstance(resolved_value, dict):
@@ -211,6 +234,11 @@ def _compute_delta(defaults: dict, resolved: dict) -> dict:
                 delta[key] = nested
         elif resolved_value != default_value:
             delta[key] = resolved_value
+
+    for key, value in resolved.items():
+        if key not in defaults:
+            delta[key] = value
+
     return delta
 
 

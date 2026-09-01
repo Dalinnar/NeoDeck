@@ -15,7 +15,7 @@ from app.buttons.commands import command_map as base_commands
 from app.buttons.commands import monitors_map as base_monitors
 from app.buttons.commands import getter_map as base_getters
 from app.utils.languages import load_lang_file
-from app.functions import deep_merge
+from app.utils.dict_merge import deep_merge
 import customtkinter as ctk
 from PIL import Image
 
@@ -80,6 +80,7 @@ def load_plugin_module(app, root, filename, plugin_name):
     spec.loader.exec_module(plugin_module)
 
     if hasattr(plugin_module, "plugin"):
+        plugin_module.plugin.neodeck_plugin_id = plugin_name
         app.register_blueprint(plugin_module.plugin)
         log.info(f"Loaded plugin blueprint: {plugin_name}")
 
@@ -348,8 +349,9 @@ def load_plugins(app):
         
  
         for name, plugin in app.blueprints.items():
+            stable_id = getattr(plugin, "neodeck_plugin_id", name)
             if hasattr(plugin, "settings"):
-                register_plugin_settings(name, plugin.settings)   # same call, new shape
+                register_plugin_settings(stable_id, plugin.settings)
             if hasattr(plugin, "command_map"):
                 base_commands.update({k: v for k, v in plugin.command_map.items() if k not in base_commands})
             if hasattr(plugin, "monitors"):

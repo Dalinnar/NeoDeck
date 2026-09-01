@@ -6,28 +6,21 @@ import sys
 import threading
 import time
 
-from settings import loaded_settings
-from app.utils.logger import log
-from app.functions import objetify
-from app.utils.args import parse_args, get_arg
-from app.utils.working_dir import chdir_base
-from app.utils.welcome_popup import show_popup
-from app.utils.is_opened import is_opened
-import app.utils.languages as languages
-
-import win32gui
 import win32con
+import win32gui
 
+from app.functions import objetify
 from app.server import run_server
-from app.tray import generate_tray_icon
+from app.tray import generate_tray_icon, start_tk_thread
+from app.utils.args import get_arg, parse_args
+from app.utils.is_opened import is_opened
+from app.utils.logger import log
+from app.utils.welcome_popup import show_popup
+from app.utils.working_dir import chdir_base
+import app.utils.languages as languages
+from settings import loaded_settings
 
-
-# Redirect stderr to file
-sys.stderr = open("err.txt", "w", encoding="utf-8")
-
-settings = objetify(loaded_settings["neodeck"])
-chdir_base()
-parse_args()
+settings = None  # populated by bootstrap(), read by hide_console_window()
 
 
 def hide_console_window():
@@ -49,37 +42,55 @@ def relaunch_as_admin():
     sys.exit()
 
 
-# Prevent multiple instances
-if is_opened() and not get_arg("force_start"):
-    log.info("Application already running")
-    sys.exit()
+def bootstrap():
+    """Everything that used to run as a side effect of *importing* this
+    module (stderr redirect, cwd change, arg parsing, the single-instance
+    check, admin relaunch, translation loading) now happens here instead
+    — explicitly, once, only when the app actually starts. This also
+    means importing run.py (e.g. from a test) no longer opens files,
+    changes directories, or spawns processes."""
+    global settings
 
+    sys.stderr = open("err.txt", "w", encoding="utf-8")
 
-# Hide console window if needed
-if getattr(sys, "frozen", False) and not settings.show_console:
-    hide_console_window()
+    settings = objetify(loaded_settings["neodeck"])
+    chdir_base()
+    parse_args()
 
+    # Prevent multiple instances
+    if is_opened() and not get_arg("force_start"):
+        log.info("Application already running")
+        sys.exit()
 
-# Admin privileges
-if settings.app_admin and not get_arg("no_admin"):
-    if not ctypes.windll.shell32.IsUserAnAdmin():
-        relaunch_as_admin()
+    # Hide console window if needed
+    if getattr(sys, "frozen", False) and not settings.show_console:
+        hide_console_window()
 
+    # Admin privileges
+    if settings.app_admin and not get_arg("no_admin"):
+        if not ctypes.windll.shell32.IsUserAnAdmin():
+            relaunch_as_admin()
 
-log.info("Starting Neodeck")
-log.info("Loading translations")
+    log.info("Starting Neodeck")
+    log.info("Loading translations")
 
-languages.init(
-    lang_files_directory="neodeck/translations",
-    misc_lang_files_directory="neodeck/translations/misc",
-    default_language=settings.language,
-)
+    languages.init(
+        lang_files_directory="neodeck/translations",
+        misc_lang_files_directory="neodeck/translations/misc",
+        default_language=settings.language,
+    )
+
+    # Start the shared Tk root explicitly now, instead of it being a side
+    # effect of importing app.tray (see app/tray/tk_root.py).
+    start_tk_thread()
 
 
 # ============================================================
 # Main Execution
 # ============================================================
 def main():
+    bootstrap()
+
     log.info("Running application")
 
     # Flask server

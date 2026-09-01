@@ -1,85 +1,35 @@
-import os
-import json
-from app.utils.working_dir import get_base_dir
-from types import SimpleNamespace
-#returns a list of the names of all the folders
-def load_deck_folders():
-    folder_list = []
-    with open(os.path.join(get_base_dir(), ".config","pages.json"), "r") as f:
-        data = json.load(f)
-        for folder in data:
-            folder_list.append(folder)
-    return folder_list
+"""
+DEPRECATED — kept only for backward compatibility.
 
-def get_image_list():
-    folders = [".config/user_uploads", ".temp", "static/img"]
-    image_list = []
-    for folder in folders:
-        for root, dirs, files in os.walk(folder):
-            for file in files:
-                if file.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp','.webp','.svg')):
-                    
-                    normalized_path = os.path.join(root, file).replace("\\", "/")
-                    image_list.append(normalized_path)
-    return image_list
+This module used to be an unrelated grab-bag: folder listing, image
+listing, JSON <-> object conversion, dict merging, and string
+sanitization all lived here together. It's now split by responsibility:
 
-def objetify(json_data):
-    if isinstance(json_data, dict):
-        return SimpleNamespace(**json_data)
-    return json.loads(json_data, object_hook=lambda d: SimpleNamespace(**d))
+    app/utils/deck_data.py       load_deck_folders, get_temp_scripts
+    app/utils/images.py          get_image_list
+    app/utils/serialization.py   objetify, to_json
+    app/utils/dict_merge.py      deep_merge, clean_dict, clean_key
+    app/utils/sanitize.py        replace_double_quotes
 
+Import from those modules directly in new code. This file just re-exports
+the same names so anything still doing `from app.functions import *`
+(including third-party plugins from the NeoDeck-plugins repo, which we
+don't control) keeps working without changes.
+"""
+from app.utils.deck_data import load_deck_folders, get_temp_scripts
+from app.utils.images import get_image_list
+from app.utils.serialization import objetify, to_json
+from app.utils.dict_merge import clean_key, clean_dict, deep_merge
+from app.utils.sanitize import replace_double_quotes
 
-def to_json(obj):
-    return json.dumps(obj, default=lambda o: o.__dict__)
-
-def clean_key(key, prefixes):
-    if isinstance(key, str):
-        for prefix in prefixes:
-            if key.startswith(prefix):
-                return None if prefix == "#" else key[len(prefix):]
-    return key
-
-def clean_dict(d, prefixes):
-    result = {}
-    for key, value in d.items():
-        new_key = clean_key(key, prefixes)
-        if new_key is None:
-            continue
-        if isinstance(value, dict):
-            value = clean_dict(value, prefixes)
-            if not value:
-                continue
-        result[new_key] = value
-    return result
-
-def deep_merge(defaults, saved, prefixes=["#", "_"]):
-    defaults = clean_dict(defaults, prefixes)
-    saved = clean_dict(saved, prefixes)
-
-    merged = {}
-    for key in set(defaults) | set(saved):
-        if isinstance(defaults.get(key), dict) and isinstance(saved.get(key), dict):
-            merged[key] = deep_merge(defaults[key], saved[key], prefixes)
-        else:
-            merged[key] = saved.get(key, defaults.get(key))
-    return merged
-
-def get_temp_scripts():
-    scripts = []
-    for root, dirs, files in os.walk(os.path.join(get_base_dir(), ".temp")):
-        for file in files:
-            if file.endswith(".js"):
-                scripts.append(file)
-    return scripts
-
-
-def replace_double_quotes(obj):
-    if isinstance(obj, dict):
-        return {k: replace_double_quotes(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [replace_double_quotes(item) for item in obj]
-    elif isinstance(obj, str):
-        #also replace line jumps
-        return obj.replace('"', "'").replace("\n", "")
-    else:
-        return obj
+__all__ = [
+    "load_deck_folders",
+    "get_temp_scripts",
+    "get_image_list",
+    "objetify",
+    "to_json",
+    "clean_key",
+    "clean_dict",
+    "deep_merge",
+    "replace_double_quotes",
+]

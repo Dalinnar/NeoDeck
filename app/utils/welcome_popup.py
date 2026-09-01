@@ -1,3 +1,10 @@
+# NOTE: previously imported `tk_root` as a bare variable from app.tray.
+# That bound this module to whichever value tk_root held at import time
+# — almost always None, since the Tk thread hadn't started yet — so the
+# popup's `if tk_root:` guard below was always False and the welcome
+# popup never actually appeared. Now uses get_tk_root(), which always
+# returns the current (or freshly-started) Tk root. See
+# app/tray/tk_root.py for details.
 import customtkinter as ctk
 from PIL import Image
 
@@ -6,7 +13,7 @@ from .logger import log
 from .languages import text
 from settings import loaded_settings,save_settings
 
-from app.tray import tk_root
+from app.tray import get_tk_root
 
 def show_popup():
 
@@ -25,7 +32,7 @@ def show_popup():
             except Exception:
                 show_popup.window = None
 
-        popup = ctk.CTkToplevel(tk_root)
+        popup = ctk.CTkToplevel(get_tk_root())
 
         show_popup.window = popup
 
@@ -139,5 +146,6 @@ def show_popup():
 
         popup.focus_force()
 
+    tk_root = get_tk_root()
     if tk_root:
         tk_root.after(0, _show)
