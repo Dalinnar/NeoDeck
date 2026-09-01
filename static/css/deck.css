@@ -100,7 +100,7 @@ body {
     height: auto;
     max-height: 98vh;
     display: grid;
-    gap: 3px;
+    gap: 8px;
     align-content: center;
     align-items: center;
     justify-items: center;
@@ -204,10 +204,12 @@ body {
     display: flex;
     height: 100%;
     overflow: hidden;
-    border-radius: 4%;
+    border-radius: 20px;
     text-overflow: ellipsis;
     position: relative;
     container-type: size;
+    box-shadow: inset 0px 0px 30px 2px rgba(0, 0, 0, 0.2);
+    -webkit-box-shadow: inset 0px 0px 30px 2px rgba(0, 0, 0, 0.2);
 }
 
 .button_div img {
@@ -1238,11 +1240,13 @@ input[type="color"] {
 ========================= */
 
 .toggled {
-    outline: 2px solid var(--red);
-    outline-offset: -2px;
-    filter: invert(8%);
-    border-radius: 4%;
+
+    outline: 10px solid red;
+    outline-offset: -10px;
+    
 }
+
+
 
 .toggled img {
     filter: contrast(100%);

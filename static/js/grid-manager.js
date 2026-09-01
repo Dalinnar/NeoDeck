@@ -89,54 +89,42 @@ class GridManager {
     });
   }
 
-createButtons(pageData) {
-  const container = document.querySelector(".buttons-container");
-  if (!container) return;
-  console.log("buttonData:")
-  console.log(pageData.buttons)
+  createButtons(pageData) {
+    const container = document.querySelector(".buttons-container");
+    if (!container) return;
+    console.log("buttonData:")
+    console.log(pageData.buttons)
 
-  if (pageData.buttons.length === 0) {
-    const hint = document.createElement("div");
-    hint.className = "empty-grid-hint";
-    hint.innerHTML = getTranslation("EMPTY_GRID_HINT")
-    Object.assign(hint.style, {
-      position: "absolute",
-      top: "50%",
-      left: "50%",
-      transform: "translate(-50%, -50%)",
-      color: "rgba(255,255,255,0.5)",
-      fontSize: "1.5rem",
-      textAlign: "center",
-      pointerEvents: "none",
-      background: "none",
-      zIndex: "1"
+    if (pageData.buttons.length === 0) {
+      const hint = document.createElement("div");
+      hint.className = "empty-grid-hint";
+      hint.innerHTML = getTranslation("EMPTY_GRID_HINT")
+      Object.assign(hint.style, {
+        position: "absolute",
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        color: "rgba(255,255,255,0.5)",
+        fontSize: "1.5rem",
+        textAlign: "center",
+        pointerEvents: "none",
+        background: "none",
+        zIndex: "1"
+      });
+      container.appendChild(hint);
+    }
+
+    pageData.buttons.forEach((buttonData, index) => {
+      const button = ButtonFactory.createButton(buttonData, index);
+      const element = button.createElement();
+
+      if (element) {
+        container.appendChild(element);
+        this.occupiedPositions.add(`${buttonData.row}-${buttonData.column}`);
+      }
     });
-    container.appendChild(hint);
   }
 
-  pageData.buttons.forEach((buttonData, index) => {
-    const button = ButtonFactory.createButton(buttonData, index);
-    const element = button.createElement();
-
-    if (element) {
-      container.appendChild(element);
-      this.markOccupied(buttonData);
-    }
-  });
-}
-
-markOccupied(buttonData) {
-  const startRow = Number(buttonData.row);
-  const endRow = Number(buttonData.endrow ?? buttonData.row);
-  const startCol = Number(buttonData.column);
-  const endCol = Number(buttonData.endcolumn ?? buttonData.column);
-
-  for (let r = startRow; r <= endRow; r++) {
-    for (let c = startCol; c <= endCol; c++) {
-      this.occupiedPositions.add(`${r}-${c}`);
-    }
-  }
-}
   fillEmptyGridCells(rows, cols) {
     const container = document.querySelector(".buttons-container");
     if (!container) return;
