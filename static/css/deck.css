@@ -1686,6 +1686,42 @@ input[type="color"] {
     outline-offset: -4px;
 }
 
+/* A label pinned to the bottom, on a dark strip, below any knob or slider. */
+.buttons-container .button_div.label-backdrop {
+    padding-bottom: 28px;
+}
+
+.buttons-container .button_div.label-backdrop h3 {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 92%;
+    margin: 0;
+    padding: 2px 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: rgba(0, 0, 0, 0.7);
+    border-radius: var(--radius-pill);
+}
+
+/* a picture behind a tall slider stays round instead of being cropped */
+.buttons-container .button_div.label-backdrop:has(> .slider-track.vertical) > img {
+    height: auto !important;
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+
+/* the knob's number, over a picture */
+.button_div.knob-over-image .knob-label {
+    padding: 0 6px;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: var(--radius-pill);
+}
+
 /* =========================
    BUTTON OPTIONS
 ========================= */

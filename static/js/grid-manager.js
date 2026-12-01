@@ -119,6 +119,11 @@ class GridManager {
 
     this.rows = rows;
     container.style.aspectRatio = `${cols} / ${rows}`;
+    // Normally the grid stretches to the screen. With square_cells it shrinks
+    // instead, so the cells stay square.
+    container.style.width = pageData.square_cells
+      ? `min(98vw, calc(98vh * ${cols} / ${rows}))`
+      : "";
     container.style.setProperty("--columns", cols);
 
     const element = document.createElement("div");
@@ -283,6 +288,8 @@ class BaseButton {
   }
 
   addContent() {
+    // a dark strip behind the label, for text over a picture
+    this.element.classList.toggle("label-backdrop", Boolean(this.data.label_backdrop));
     if (this.data.image) this.addImage();
     if (this.data.btn_text) this.addText();
     if (this.data.toggleable) this.addToggleable();
@@ -648,6 +655,9 @@ class MonitorButton extends BaseButton {
   }
 }
 
+// Volume each knob had before it was tapped to mute, by command.
+const volumesBeforeMute = new Map();
+
 // Slider Button class
 class SliderButton extends BaseButton {
   setupInteractions() {
@@ -664,10 +674,14 @@ class SliderButton extends BaseButton {
     this.range = range;
     this.element.addEventListener("pointerdown", () => {
       this.dragging = true;
-      window.addEventListener("pointerup", () => {
+      const release = () => {
+        window.removeEventListener("pointerup", release);
+        window.removeEventListener("pointercancel", release);
         this.dragging = false;
         this.lockState();
-      }, { once: true });
+      };
+      window.addEventListener("pointerup", release);
+      window.addEventListener("pointercancel", release);
     });
 
     request_data(this.data.command, "get").then((data) => {
@@ -699,14 +713,15 @@ class SliderButton extends BaseButton {
 
     this.range.value = number;
     if (this.knob) {
-      if (number > 0 && this.isMuted) {
-        this.isMuted = false;
-        this.knob.classList.remove("knob--muted");
-        this.knobOuter.classList.remove("knob-outer--muted");
-      }
+      this.showMuted(number === 0);
       this.updateKnobRotation(this.knob, number);
     }
     if (this.sliderTrack) this.updateSliderFill(number);
+  }
+
+  showMuted(muted) {
+    this.knob.classList.toggle("knob--muted", muted);
+    this.knobOuter.classList.toggle("knob-outer--muted", muted);
   }
 
   createKnob(range) {
@@ -733,6 +748,7 @@ class SliderButton extends BaseButton {
       avatar.draggable = false;
       knob.appendChild(avatar);
       knob.classList.add("knob--has-image");
+      this.element.classList.add("knob-over-image");
     }
 
     const knobInner = document.createElement("div");
@@ -783,28 +799,20 @@ class SliderButton extends BaseButton {
     let startY, startX, startValue, didDrag;
     const DRAG_THRESHOLD = 5;
 
-    this.isMuted = false;
-    this.premuteValue = null;
-
     const toggleMute = () => {
-      const outer = knob.parentElement;
-      if (!this.isMuted) {
-        this.premuteValue = parseFloat(range.value);
-        this.isMuted = true;
-        range.value = 0;
-        this.updateKnobRotation(knob, 0);
-        request_data(this.data.command + " 0");
-        knob.classList.add("knob--muted");
-        if (outer) outer.classList.add("knob-outer--muted");
+      const command = this.data.command;
+      const current = parseFloat(range.value) || 0;
+      let target = 0;
+      if (current > 0) {
+        volumesBeforeMute.set(command, current);
       } else {
-        const restore = this.premuteValue ?? parseFloat(this.data.max) / 2;
-        this.isMuted = false;
-        range.value = restore;
-        this.updateKnobRotation(knob, restore);
-        request_data(this.data.command + " " + restore);
-        knob.classList.remove("knob--muted");
-        if (outer) outer.classList.remove("knob-outer--muted");
+        target = volumesBeforeMute.get(command) ?? parseFloat(this.data.max) / 2;
+        volumesBeforeMute.delete(command);
       }
+      range.value = target;
+      this.showMuted(target === 0);
+      this.updateKnobRotation(knob, target);
+      request_data(command + " " + target);
     };
 
     const onMove = (clientX, clientY) => {
@@ -819,6 +827,7 @@ class SliderButton extends BaseButton {
 
       const newValue = Math.min(max, Math.max(min, startValue + delta * sensitivity));
       range.value = newValue;
+      this.showMuted(newValue === 0);
       this.updateKnobRotation(knob, newValue);
     };
 

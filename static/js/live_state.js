@@ -1,6 +1,7 @@
 // live_state.js
-// Polls the server to keep toggles and sliders in sync with the PC, and to
-// switch pages when the focused application changes.
+// Polls the server to keep toggles and sliders in sync with the PC, to redraw
+// dynamic folders that ask for it, and to switch pages when the focused
+// application changes.
 
 const liveState = {
     interval: 1000,
@@ -13,9 +14,32 @@ const liveState = {
         ));
     },
 
+    // Redrawing would interrupt a drag, a hold or a running multi-action.
+    isInteracting() {
+        return this.isBusy() || gridManager.buttons.some(
+            button => button.dragging || button.running || Date.now() < button.lockedUntil);
+    },
+
+    // A dynamic folder with a "refresh_url" is fetched again while it is open.
+    async refreshFolder() {
+        const view = deckNav.view;
+        const url = deckNav.isDynamic() ? view.data.refresh_url : null;
+        if (!url?.startsWith("/") || this.isInteracting()) return;
+
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.json();
+        if (!this.isInteracting()) deckNav.refreshDynamic(view, body.data ?? body);
+    },
+
     async poll() {
         try {
-            if (!document.hidden) await this.refresh();
+            if (!document.hidden) {
+                // a failing folder must not stop the state updates
+                await this.refreshFolder().catch(
+                    error => console.warn("Folder refresh failed:", error));
+                await this.refresh();
+            }
         } catch (error) {
             console.warn("Live state unavailable:", error);
         } finally {

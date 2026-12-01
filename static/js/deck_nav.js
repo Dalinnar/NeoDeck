@@ -85,6 +85,15 @@ const deckNav = {
         this._render(data);
     },
 
+    // A newer version of the open dynamic folder (see its "refresh_url").
+    // The view object is kept, so auto-exit still recognizes it.
+    refreshDynamic(view, data) {
+        if (view !== this.view || !Array.isArray(data?.buttons)) return;
+        if (JSON.stringify(data) === JSON.stringify(view.data)) return;
+        view.data = data;
+        this._render(data);
+    },
+
     // Re-render a saved page after it was edited, if it is the one on screen.
     showPage(name, data) {
         if (name !== window.folder_name) return;

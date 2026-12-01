@@ -4,7 +4,9 @@
 
 // None of these controls has a `name`: the builders treat named controls as
 // command placeholders.
-function createButtonOptions(template, saved = {}) {
+function createButtonOptions(template, savedButton) {
+    // A new button starts with the look its catalogue entry suggests.
+    const saved = savedButton ?? { on_appearance: template.on_appearance };
     const command = template.command || "";
     const isMultiaction = command === "__multiaction__";
 

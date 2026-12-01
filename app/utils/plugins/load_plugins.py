@@ -148,10 +148,11 @@ def _process_buttons_json(root, filename, plugin_name, buttons):
             plugin_buttons = json.load(bf)
         for mod_buttons in plugin_buttons.values():
             for btn in mod_buttons.values():
-                if "image" in (style := btn.get("style", {})):
-                    original = style["image"]
-                    renamed = f"{plugin_name}__{original.replace('/', '__')}"
-                    style["image"] = f"/temp/{renamed}"
+                for look in (btn.get("style"), btn.get("on_appearance")):
+                    # paths starting with "/" already point at a served file
+                    if look and look.get("image") and not look["image"].startswith("/"):
+                        renamed = f"{plugin_name}__{look['image'].replace('/', '__')}"
+                        look["image"] = f"/temp/{renamed}"
         buttons.update(plugin_buttons)
     except Exception as e:
         log.warning(f"Error loading buttons.json: {e}")
