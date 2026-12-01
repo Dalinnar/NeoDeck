@@ -5,6 +5,7 @@ import os
 
 from flask import Blueprint, current_app, jsonify, render_template, request
 
+from app.buttons.catalogue import core
 from app.utils.deck_data import get_temp_scripts
 from app.utils.images import get_image_list
 from app.utils.languages import text
@@ -56,7 +57,8 @@ def home():
     context["pages"] = list(pages.keys())
     context["deck_folder"] = pages[first_key]
     context["folder_name"] = str(first_key)
-    context["text"] = text()
+    # texts from the button definitions, overridden by the .lang files
+    context["text"] = {**core.translations(), **text()}
     context["commands"] = current_app.commands
 
     return render_template("index_new.jinja", context=context)

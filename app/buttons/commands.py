@@ -10,6 +10,7 @@ from flask import jsonify
 
 
 
+from app.buttons.catalogue import core
 from app.buttons.audio.volume import set_volume,get_volume,get_mute,set_mixer_volume,get_app_volume,toggle_mic,get_toggle_mic
 from app.utils.firewall import fix_firewall_permission
 from app.utils.gpu_stats import get_gpus_info
@@ -97,14 +98,11 @@ command_map ={
         "/PChibernate":             lambda: subprocess.Popen("shutdown /h /t 0", shell=True),
         "/locksession":             lambda: subprocess.Popen("Rundll32.exe user32.dll,LockWorkStation", shell=True),
         "/screensaversettings" :    lambda: subprocess.Popen("rundll32.exe desk.cpl,InstallScreenSaver toasters.scr", shell=True),
-        "/clearclipboard":          lambda: subprocess.Popen('cmd /c "echo off | clip"', shell=True),
         "/soundcontrol_mute":       lambda: pyautogui.press("volumemute"),
         "/mediacontrol_playpause":  lambda: pyautogui.press("playpause"),
         "/mediacontrol_previous":   lambda: pyautogui.press("prevtrack"),
         "/mediacontrol_next":       lambda: pyautogui.press("nexttrack"),
         "/speechrecognition":       lambda: pyautogui.hotkey("win", "h"),
-        "/cut":                     lambda: pyautogui.hotkey("ctrl", "x"),
-        "/clipboard":               lambda: pyautogui.hotkey("win", "v"),
         "/restartexplorer":         lambda: actions.restart_explorer(),
 
         "/key": lambda message: (
@@ -136,8 +134,6 @@ command_map ={
         "/taskkill":                lambda message: actions.killtask(message),
         "/forceclose":              lambda message: actions.killtask(message),
         "/appvolume":               lambda message: actions.adjust_app_volume(message),
-        "/copy":                    lambda message: actions.clipboard_action(message),
-        "/paste":                   lambda message: actions.clipboard_action(message),
 
         "/screensaver": lambda message: (
             subprocess.Popen("%windir%\system32\scrnsave.scr /s", shell=True) if message.endswith(("on", "/screensaver", "start")) else
@@ -149,3 +145,6 @@ command_map ={
             subprocess.Popen(f"taskkill /f /im {window.get_focused()}",shell=True),
             subprocess.Popen(f"taskkill /f /im {window.get_focused()}.exe", shell=True)) if window.get_focused() else None,
     }
+
+# Buttons declared with the registry (app/buttons/catalogue).
+core.install(command_map, getter_map, live_getters)

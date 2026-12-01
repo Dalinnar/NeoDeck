@@ -496,74 +496,11 @@
         "image_size": "55%"
       }
     },
-    "Copy": {
-      "command": "/copy {copy_type} {text}",
-      "inputs": [
-        {
-          "TYPE": "select",
-          "name": "copy_type",
-          "options": [
-            "simple_copy",
-            "copy_text_to_clipboard"
-          ]
-        },
-        {
-          "TYPE": "input text",
-          "name": "text",
-          "dependant_on": "copy_text_to_clipboard"
-        }
-      ],
-      "style": {
-        "image": "copy.png",
-        "image_size": "100%"
-      }
-    },
-    "Paste": {
-      "command": "/paste {paste_type} {text}",
-      "inputs": [
-        {
-          "TYPE": "select",
-          "name": "paste_type",
-          "options": [
-            "simple_paste",
-            "paste_text_to_clipboard"
-          ]
-        },
-        {
-          "TYPE": "input text",
-          "name": "text",
-          "dependant_on": "paste_text_to_clipboard"
-        }
-      ],
-      "style": {
-        "image": "paste.png",
-        "image_size": "75%"
-      }
-    },
-    "Cut": {
-      "command": "/cut",
-      "inputs": [],
-      "style": {
-        "image": "cut.png",
-        "image_size": "70%"
-      }
-    },
-    "Open clipboard": {
-      "command": "/clipboard",
-      "inputs": [],
-      "style": {
-        "image": "clipboard.png",
-        "image_size": "75%"
-      }
-    },
-    "Clear clipboard": {
-      "command": "/clearclipboard",
-      "inputs": [],
-      "style": {
-        "image": "clipboard-clear.png",
-        "image_size": "75%"
-      }
-    },
+    "Copy": null,
+    "Paste": null,
+    "Cut": null,
+    "Open clipboard": null,
+    "Clear clipboard": null,
     "macro": {
       "command": "/macro {macro}",
       "inputs": [

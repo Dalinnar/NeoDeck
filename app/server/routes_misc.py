@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request
 from flask.wrappers import Response
 
 from app.buttons.commands import get_monitors, process_command
+from app.buttons.registry import find_options
 from app.utils.deck_data import load_deck_folders
 from app.utils.gpu_stats import list_gpus
 from app.utils.logger import log
@@ -16,6 +17,15 @@ misc_bp = Blueprint("misc", __name__)
 @misc_bp.route("/monitors", methods=["POST"])
 def usage():
     return get_monitors(request.get_json()["track"])
+
+
+@misc_bp.route("/api/options")
+def input_options():
+    """Options of a dynamic select declared with the button registry."""
+    options = find_options(request.args.get("command", ""), request.args.get("input", ""))
+    if options is None:
+        return jsonify({"success": False, "message": "Unknown input"}), 404
+    return jsonify(options)
 
 
 @misc_bp.route("/api/<value>")

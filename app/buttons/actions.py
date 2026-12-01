@@ -95,32 +95,6 @@ def _change_app_volume(change, app_name):
         log.debug(f"Volume of {app_name}: {old_percent} -> {target}")
 
 
-def clipboard_action(message):
-    """'/copy <mode> <text>' and '/paste <mode> <text>', as built from
-    commands.json. A command without a mode treats everything as the text."""
-    action, _, rest = message.partition(" ")
-    rest = rest.strip()
-    mode, _, text = rest.partition(" ")
-    shortcut = "c" if action == "/copy" else "v"
-
-    # In simple mode the text input is disabled, so a literal "{text}" may
-    # follow the mode; it is ignored.
-    if not mode or mode in ("simple_copy", "simple_paste"):
-        pyautogui.hotkey("ctrl", shortcut)
-        return
-
-    if mode not in ("copy_text_to_clipboard", "paste_text_to_clipboard"):
-        text = rest
-    if not text:
-        log.warning(f"No text given for {action}")
-        return
-
-    pyperclip.copy(text)
-    # Pressing Ctrl+C here would overwrite the text with the current selection.
-    if action == "/paste":
-        pyautogui.hotkey("ctrl", "v")
-
-
 def bring_window_to_foreground(message):
     window_name = message.replace("/firstplan", "").strip()
 

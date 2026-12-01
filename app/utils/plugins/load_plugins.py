@@ -15,6 +15,8 @@ from app.buttons.commands import command_map as base_commands
 from app.buttons.commands import monitors_map as base_monitors
 from app.buttons.commands import getter_map as base_getters
 from app.buttons.commands import live_getters
+from app.buttons.catalogue import core
+from app.buttons.registry.serializer import merge_catalogue
 from app.utils.languages import load_lang_file
 from app.utils.dict_merge import deep_merge
 import customtkinter as ctk
@@ -99,12 +101,14 @@ def _get_satisfied_plugins():
 
 
 def _load_base_buttons():
+    """The built-in catalogue: commands.json plus the registry's buttons."""
     try:
         with open("neodeck/commands.json", encoding="utf-8") as f:
-            return json.load(f)
+            written = json.load(f)
     except Exception as e:
         log.warning(f"Error loading commands.json: {e}")
-        return {}
+        written = {}
+    return merge_catalogue(written, core.serialize())
 
 
 def _setup_plugin_paths(plugin_name, temp_root):
