@@ -346,11 +346,6 @@ def get_app_volume(message):
 
             if match:
                 volume = session._ctl.QueryInterface(ISimpleAudioVolume)
-                print({
-                    "data": int(volume.GetMasterVolume() * 100),
-                    "muted": bool(volume.GetMute()),
-                    "target": target
-                })
                 return jsonify({
                     "data": int(volume.GetMasterVolume() * 100),
                     "muted": bool(volume.GetMute()),

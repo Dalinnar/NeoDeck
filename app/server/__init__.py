@@ -32,6 +32,7 @@ from app.utils.working_dir import get_base_dir
 from settings import get_port, get_settings, save_settings
 
 from .extensions import socketio
+from .routes_deck import deck_bp
 from .routes_files import files_bp
 from .routes_misc import misc_bp
 from .routes_pages import pages_bp
@@ -95,6 +96,7 @@ def create_app():
     app.register_blueprint(plugins_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(misc_bp)
+    app.register_blueprint(deck_bp)
 
     neodeck_settings = get_settings("neodeck")
     if neodeck_settings.get("automatic_firewall_bypass") and not check_firewall_permission():

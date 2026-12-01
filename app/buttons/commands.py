@@ -29,6 +29,15 @@ def get_monitors(requested_monitors):
 
 
 
+def clean_message(message: str) -> str:
+    return message.replace("<|§|>", " ").replace("\n", "").replace("\r", "").strip()
+
+
+def call_handler(func, message: str):
+    """Handlers receive the message only if they have a `message` parameter."""
+    return func(message) if 'message' in func.__code__.co_varnames else func()
+
+
 def process_command(message: str = None, command_type: str = "command"):
     """
     Procesa un mensaje utilizando el mapa de comandos o getters.
@@ -41,7 +50,7 @@ def process_command(message: str = None, command_type: str = "command"):
     if not message:
         return jsonify({"success": False, "error": "No message provided"})
 
-    message = message.replace("<|§|>", " ").replace("\n", "").replace("\r", "").strip()
+    message = clean_message(message)
     log.info(f"Received {command_type} command: {message}")
 
     cmd, _, rest = message.partition(" ")
@@ -50,7 +59,7 @@ def process_command(message: str = None, command_type: str = "command"):
 
     func = command_dict.get(cmd)
     if func:
-        result = func(message) if 'message' in func.__code__.co_varnames else func()
+        result = call_handler(func, message)
         return result if result is not None else ""
 
     return jsonify({"success": True})
@@ -72,6 +81,10 @@ getter_map = {
     "!app_volume":              lambda message: get_app_volume(message),
     "/toggle_mic":          lambda message: get_toggle_mic(message),
 }
+
+# Getters the deck polls for live state. Plugins add theirs through
+# `plugin.live_getters`; see app/buttons/states.py.
+live_getters = set(getter_map)
 
 command_map ={
         "/debug-send":              lambda: log.info("Debug message sent"),

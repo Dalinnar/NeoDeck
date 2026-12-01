@@ -14,6 +14,7 @@ from settings import BASE_DIR, get_settings, save_settings, get_default_settings
 from app.buttons.commands import command_map as base_commands
 from app.buttons.commands import monitors_map as base_monitors
 from app.buttons.commands import getter_map as base_getters
+from app.buttons.commands import live_getters
 from app.utils.languages import load_lang_file
 from app.utils.dict_merge import deep_merge
 import customtkinter as ctk
@@ -358,6 +359,7 @@ def load_plugins(app):
                 base_monitors.update({k: v for k, v in plugin.monitors.items() if k not in base_monitors})
             if hasattr(plugin, "getters"):
                 base_getters.update({k: v for k, v in plugin.getters.items() if k not in base_getters})
+                live_getters.update(k for k in getattr(plugin, "live_getters", ()) if k in plugin.getters)
 
     finally:
         # Close progress popup when done

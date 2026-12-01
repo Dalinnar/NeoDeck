@@ -45,7 +45,7 @@ def register_security_hooks(app, local_ip):
 
     @app.after_request
     def after_request(response):
-        if request.path != "/monitors":
+        if request.path not in ("/monitors", "/deck/state"):
             log.httprequest(request, response)
         return response
 
