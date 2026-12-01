@@ -42,6 +42,8 @@ async function buildButton(button_data, folder_name, folder_data, column, row, c
         obj.max = button_data.max;
     }
 
+    applyButtonOptions(obj);
+
     await Promise.all(Object.values(inputs).map(async (input) => {
         if (input.type === "file" && input.files.length > 0) {
             const fileData = await handleFileUpload(input.files[0]);
@@ -53,7 +55,7 @@ async function buildButton(button_data, folder_name, folder_data, column, row, c
 
     try {
         const result = await uploadFolderData(folder_name, folder_data);
-        updateGrid(result.folder);
+        deckNav.showPage(folder_name, result.folder);
     } catch (error) {
         console.error("Error processing inputs:", error);
     }
@@ -88,6 +90,8 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
         obj.image = src.startsWith(window.location.origin) ? src.replace(window.location.origin, "") : src;
         obj.image_size = inputs.img_size?.value || "80";
     }
+
+    applyButtonOptions(obj);
 
     let hasConfiguredAction = false;
 
@@ -150,22 +154,23 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
 
     try {
         const result = await uploadFolderData(folder_name, folder_data);
-        updateGrid(result.folder);
+        deckNav.showPage(folder_name, result.folder);
     } catch (error) {
         console.error("Error processing inputs:", error);
     }
 }
 
-async function buildMultiactionButton(button_data, folder_name, folder_data, column, row, localButtonData, constructor_id) {
+// Resolves to false, leaving the dialog open, when a sequence is empty.
+async function buildMultiactionButton(button_data, folder_name, folder_data, column, row, constructor_id) {
     const dialog = document.getElementById("button_creator_dialog");
     const inputs = Object.fromEntries(
         [...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input])
     );
 
-    const actions = collectMultiactionButtons(localButtonData);
-    if (!actions.length) {
-        alert("Multiaction button must contain at least one button");
-        return;
+    const sequences = dialog.querySelector(".multiaction_editor").collect();
+    if (!sequences) {
+        alert(getTranslation("MULTI_EMPTY"));
+        return false;
     }
 
     const obj = {
@@ -178,7 +183,7 @@ async function buildMultiactionButton(button_data, folder_name, folder_data, col
         background_color: inputs.background_color?.value || "#1e1e1e",
         text_color: inputs.text_color?.value || "#ffffff",
         constructor: constructor_id,
-        actions
+        ...sequences
     };
 
     if (inputs.img_size || !document.querySelector(".button_image").src.includes("empty_img")) {
@@ -187,8 +192,11 @@ async function buildMultiactionButton(button_data, folder_name, folder_data, col
         obj.image_size = inputs.img_size?.value || "80";
     }
 
+    applyButtonOptions(obj);
     folder_data.buttons.push(obj);
 
-    const result = await uploadFolderData(folder_name, folder_data);
-    updateGrid(result.folder);
+    uploadFolderData(folder_name, folder_data)
+        .then(result => deckNav.showPage(folder_name, result.folder))
+        .catch(error => console.error("Error saving multi-action:", error));
+    return true;
 }

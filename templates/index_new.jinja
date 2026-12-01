@@ -25,6 +25,10 @@
   <script src="/static/js/button_generator.js"></script>
 
   <script src="/static/js/default_functions.js"></script>
+  <script src="/static/js/deck_nav.js"></script>
+  <script src="/static/js/hold_confirm.js"></script>
+  <script src="/static/js/button_options.js"></script>
+  <script src="/static/js/live_state.js"></script>
   <script defer src="/static/js/folderConfig.js"></script>
   <script defer src="/static/js/SelectionManager.js"></script>
 
@@ -77,15 +81,15 @@
       const translations = {{ context["text"] | tojson | safe }};
 
       document.addEventListener("DOMContentLoaded", function () {
-        const initialPage = JSON.parse('{{ context["deck_folder"] | tojson | safe }}');
-        updateGrid(initialPage);
+        deckNav.init(window.folder_name, window.folder_data);
 
         const commands = JSON.parse('{{ context["commands"] | tojson | safe }}');
         set_menu_commands(commands);
       });
 
+      // Plugins call this to show a temporary ("dynamic") folder.
       function updateGrid(pageData) {
-        gridManager.updateGrid(pageData);
+        deckNav.openDynamic(pageData);
       }
     </script>
 
@@ -347,7 +351,8 @@
       function toggle_buttons_edition(override = false) {
         const buttons = document.querySelectorAll(".button_div");
         const menu = document.querySelector(".menuContainer");
-        const isMenuVisible = menu.classList.contains("hidden") || override;
+        // Dynamic folders are generated, so they cannot be edited.
+        const isMenuVisible = menu.classList.contains("hidden") || override || deckNav.isDynamic();
 
         buttons.forEach((button) => {
           const existingSvg = button.querySelector("svg.delete-btn");
@@ -433,7 +438,7 @@
           folder_data.buttons.splice(buttonIndex, 1);
           console.log(`Button at row ${row}, column ${col} removed.`);
           const result = await uploadFolderData(folder_name, folder_data);
-          updateGrid(result.folder);
+          deckNav.showPage(folder_name, result.folder);
         } else {
           console.log(`No button found at row ${row}, column ${col}.`);
         }
@@ -472,7 +477,7 @@
         if (originalButtonData.command == "__multiaction__") {
           modal.show();
           window.dialogopen = true;
-          setup_multiaction_edit(originalButtonData, folder_name, folder_data, col, row, savedButton, buttonIndex);
+          setup_multiaction_edit(originalButtonData, folder_name, folder_data, Number(col), Number(row), savedButton, buttonIndex);
         } else {
           modal.showModal();
           window.dialogopen = true;
@@ -519,7 +524,7 @@
           slot.addEventListener("drop", (e) => {
             e.preventDefault();
             const id = e.dataTransfer.getData("text/plain");
-            if (!validButtonIds.has(id)) return;
+            if (!validButtonIds.has(id) || deckNav.isDynamic()) return;
 
             const buttonData = window.buttonData?.[id];
             if (!buttonData) return;

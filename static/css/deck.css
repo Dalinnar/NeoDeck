@@ -1622,3 +1622,108 @@ input[type="color"] {
         transform: translateY(0);
     }
 }
+
+/* =========================
+   BUTTON STATES
+========================= */
+
+/* A custom "on" look replaces the default outline. */
+.button_div.toggled.custom-on {
+    outline: none;
+}
+
+.button_div.hold-to-confirm {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.button_div.hold-to-confirm::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 12%;
+    background: rgba(255, 255, 255, 0.75);
+    transform: scaleX(0);
+    transform-origin: left;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.button_div.holding::after {
+    transform: scaleX(1);
+    transition: transform var(--hold-ms) linear;
+}
+
+.button_div.running {
+    filter: brightness(0.7);
+    cursor: progress;
+}
+
+.button_div.failed {
+    outline: 4px solid orange;
+    outline-offset: -4px;
+}
+
+/* =========================
+   BUTTON OPTIONS
+========================= */
+
+.dialog_content label.option_row,
+.folder-config label.option_row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.dialog_content .hidden,
+.multiaction_editor .hidden {
+    display: none !important;
+}
+
+.on_image_preview {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.multiaction_delay {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px;
+}
+
+.multiaction_delay input {
+    width: 100px;
+    margin-left: auto;
+}
+
+.add_delay_button {
+    align-self: flex-start;
+    margin: 6px 0;
+    padding: 6px 10px;
+    background: var(--surface-2);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.folder-config select {
+    width: 100%;
+    margin-top: 5px;
+    padding: 6px;
+    background-color: var(--surface-2);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}

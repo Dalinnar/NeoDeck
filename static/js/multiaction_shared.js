@@ -1,6 +1,6 @@
 // multiaction_shared.js
-// Shared drag-and-drop logic and dropzone population used by both
-// setup_multiaction (create) and setup_multiaction_edit (edit).
+// The multi-action editor used by both setup_multiaction (create) and
+// setup_multiaction_edit (edit).
 
 function createDragHandlers(dropzone) {
     let draggedContainer = null;
@@ -127,15 +127,145 @@ function buildMultiactionButtonContainer(id, buttonData, localButtonData, dragHa
     return buttonContainer;
 }
 
-function collectMultiactionButtons(localButtonData) {
-    const actions = [];
-    document.querySelectorAll(".multiaction_button_container").forEach(container => {
-        const buttonData = localButtonData?.[container.dataset.buttonId];
+const MAX_DELAY_MS = 60000;
 
-        if (!buttonData && container.dataset.command) {
+// A "wait" step between two commands.
+function buildDelayContainer(delayMs, dragHandlers) {
+    const container = document.createElement("div");
+    container.classList.add("multiaction_button_container", "multiaction_delay");
+    container.draggable = true;
+    container.addEventListener("dragstart", dragHandlers.handleButtonDragStart);
+    container.addEventListener("dragend", dragHandlers.handleButtonDragEnd);
+    container.addEventListener("dragover", dragHandlers.handleButtonDragOver);
+    container.dataset.delay = "true";
+
+    const title = document.createElement("span");
+    title.classList.add("button_title");
+    title.textContent = getTranslation("MULTI_DELAY");
+
+    const input = document.createElement("input");
+    input.type = "number";
+    input.classList.add("delay_ms");
+    input.min = 0;
+    input.max = MAX_DELAY_MS;
+    input.step = 100;
+    input.value = delayMs;
+
+    const remove = document.createElement("span");
+    remove.classList.add("buttondata_cancel");
+    remove.textContent = "✖";
+    remove.addEventListener("click", () => container.remove());
+
+    container.append(title, input, remove);
+    return container;
+}
+
+// A saved command that matches no button in the catalogue.
+function buildRawContainer(command, dragHandlers) {
+    const container = document.createElement("div");
+    container.classList.add("multiaction_button_container");
+    container.draggable = true;
+    container.addEventListener("dragstart", dragHandlers.handleButtonDragStart);
+    container.addEventListener("dragend", dragHandlers.handleButtonDragEnd);
+    container.addEventListener("dragover", dragHandlers.handleButtonDragOver);
+    container.dataset.command = command;
+
+    const header = document.createElement("div");
+    header.classList.add("button_header");
+    const title = document.createElement("span");
+    title.classList.add("button_title");
+    title.textContent = command;
+    const remove = document.createElement("span");
+    remove.classList.add("buttondata_cancel");
+    remove.textContent = "✖";
+    remove.addEventListener("click", () => container.remove());
+
+    header.append(title, remove);
+    container.appendChild(header);
+    return container;
+}
+
+// The row for a saved command. It keeps the exact command until the user
+// changes one of its inputs.
+function buildSavedContainer(command, localButtonData, dragHandlers) {
+    let best = null;
+    Object.entries(localButtonData).forEach(([id, data]) => {
+        if (!data.command || data.command === "__multiaction__") return;
+        let template = data.command;
+        if (template.startsWith("!") && !template.includes("{_slider_out}")) {
+            template = `${template.trim()} {_slider_out}`;
+        }
+        const match = matchCommand(template, command);
+        if (match && (!best || match.score > best.score)) best = { id, data, ...match };
+    });
+
+    if (!best) return buildRawContainer(command, dragHandlers);
+
+    const container = buildMultiactionButtonContainer(best.id, best.data, localButtonData, dragHandlers);
+    container.dataset.command = command;
+    trackUserChanges(container.querySelector(".inputs_container"),
+        () => delete container.dataset.command);
+    prefillInputs(container, best.values);
+    return container;
+}
+
+// One ordered list of steps with its dropzone and "add delay" button.
+function createSequenceEditor(localButtonData, savedActions = []) {
+    const element = document.createElement("div");
+    element.classList.add("multiaction_sequence");
+
+    const dropzone = document.createElement("div");
+    dropzone.classList.add("multiaction_dropzone");
+    dropzone.addEventListener("dragover", (e) => e.preventDefault());
+
+    const dragHandlers = createDragHandlers(dropzone);
+
+    const label = document.createElement("h2");
+    label.textContent = getTranslation("MULTI_DROP_HERE");
+    label.classList.add("multiaction_dropzone__label");
+    dropzone.appendChild(label);
+
+    dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        if (e.dataTransfer.types.includes("application/x-reorder")) return;
+        const id = e.dataTransfer.getData("text/plain");
+        const buttonData = localButtonData?.[id];
+        if (!buttonData || buttonData.command === "__multiaction__") return;
+        dropzone.appendChild(buildMultiactionButtonContainer(id, buttonData, localButtonData, dragHandlers));
+    });
+
+    savedActions.forEach((action) => {
+        if (action.delay_ms !== undefined) {
+            dropzone.appendChild(buildDelayContainer(action.delay_ms, dragHandlers));
+        } else if (action.command) {
+            dropzone.appendChild(buildSavedContainer(action.command, localButtonData, dragHandlers));
+        }
+    });
+
+    const addDelay = document.createElement("button");
+    addDelay.type = "button";
+    addDelay.classList.add("add_delay_button");
+    addDelay.textContent = getTranslation("MULTI_ADD_DELAY");
+    addDelay.addEventListener("click", () =>
+        dropzone.appendChild(buildDelayContainer(500, dragHandlers)));
+
+    element.append(dropzone, addDelay);
+    return element;
+}
+
+function collectSequence(sequence, localButtonData) {
+    const actions = [];
+    sequence.querySelectorAll(".multiaction_dropzone > .multiaction_button_container").forEach(container => {
+        if (container.dataset.delay) {
+            const value = parseInt(container.querySelector(".delay_ms").value, 10) || 0;
+            actions.push({ delay_ms: Math.min(MAX_DELAY_MS, Math.max(0, value)) });
+            return;
+        }
+        if (container.dataset.command) {
             actions.push({ command: container.dataset.command });
             return;
         }
+        const buttonData = localButtonData?.[container.dataset.buttonId];
         if (!buttonData) return;
 
         const inputs = Object.fromEntries(
@@ -150,4 +280,43 @@ function collectMultiactionButtons(localButtonData) {
         }
     });
     return actions;
+}
+
+// The whole multi-action editor: a first sequence and, optionally, a second
+// one that runs on every other press.
+function createMultiactionEditor(localButtonData, saved = {}) {
+    const element = document.createElement("div");
+    element.classList.add("multiaction_editor");
+
+    const first = createSequenceEditor(localButtonData, saved.actions || []);
+
+    const toggleLabel = document.createElement("label");
+    toggleLabel.classList.add("option_row");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = Boolean(saved.alt_actions?.length);
+    const toggleText = document.createElement("span");
+    toggleText.textContent = getTranslation("MULTI_ALTERNATE");
+    toggleLabel.append(toggle, toggleText);
+
+    const second = createSequenceEditor(localButtonData, saved.alt_actions || []);
+    const sync = () => second.classList.toggle("hidden", !toggle.checked);
+    toggle.addEventListener("change", sync);
+    sync();
+
+    element.append(first, toggleLabel, second);
+
+    // Returns {actions, alt_actions?}, or null if a sequence has no command.
+    element.collect = () => {
+        const hasCommand = (steps) => steps.some(step => step.command);
+        const result = { actions: collectSequence(first, localButtonData) };
+        if (!hasCommand(result.actions)) return null;
+        if (toggle.checked) {
+            result.alt_actions = collectSequence(second, localButtonData);
+            if (!hasCommand(result.alt_actions)) return null;
+        }
+        return result;
+    };
+
+    return element;
 }

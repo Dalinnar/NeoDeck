@@ -38,21 +38,26 @@ function request_data(message, action = "send", method = "POST") {
     });
 }
 
+// Opens a saved page. Without a name, goes back to the previous view.
 function folder(PageName) {
-  //if there not any folder passed, uses the stored folder name
-  if (!PageName) {
-    PageName = window.folder_name
+  return PageName ? deckNav.openPage(PageName) : deckNav.back();
+}
+
+// Runs a server command and tells whether it succeeded.
+async function send_command(message) {
+  try {
+    const response = await fetch("/data/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    const data = await response.json();
+    if (data.success === false) console.error("Command failed:", data.message);
+    return response.ok && data.success !== false;
+  } catch (error) {
+    console.error("Command failed:", error);
+    return false;
   }
-  console.log("Loading page:", PageName);
-  fetch(`/get_page/${PageName}`)
-    .then(response => response.json())
-    .then(data => {
-      updateGrid(data);
-      window.folder_data = data;
-      window.folder_name = PageName;
-    }
-    )
-    .catch(error => console.error("Error loading page:", error));
 }
 
 function fullscreen() {

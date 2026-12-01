@@ -1,5 +1,10 @@
 // button_editor.js
 
+// Editing a button keeps the size it was resized to.
+function savedSize(button, column, row) {
+    return { endcolumn: button?.endcolumn ?? column + 1, endrow: button?.endrow ?? row + 1 };
+}
+
 function setup_regular_edit(button_data, folder_name, folder_data, column, row, savedButton, buttonIndex) {
     const dialog_content = document.querySelector(".dialog_content");
     dialog_content.innerHTML = "";
@@ -15,9 +20,14 @@ function setup_regular_edit(button_data, folder_name, folder_data, column, row, 
     });
     dialog_content.appendChild(text_generic);
 
+    const command_inputs = document.createElement("div");
+    command_inputs.classList.add("command_inputs");
+    dialog_content.appendChild(command_inputs);
+    const inputsChanged = trackUserChanges(command_inputs);
+
     if (button_data.commands && typeof button_data.commands === "object" && !button_data.command && button_data.actions) {
         const actionsElement = setup_actions(button_data);
-        dialog_content.appendChild(actionsElement);
+        command_inputs.appendChild(actionsElement);
 
         setTimeout(() => {
             button_data.actions.forEach(action => {
@@ -31,14 +41,10 @@ function setup_regular_edit(button_data, folder_name, folder_data, column, row, 
             });
         }, 100);
     } else {
-        button_data.inputs?.forEach(input => {
-            const inputField = createInputField(input);
-            dialog_content.appendChild(inputField);
-            setTimeout(() => {
-                const inputElement = inputField.querySelector(`[name="${input.name}"]`);
-                if (inputElement && savedButton[input.name]) inputElement.value = savedButton[input.name];
-            }, 50);
-        });
+        button_data.inputs?.forEach(input => command_inputs.appendChild(createInputField(input)));
+        const match = button_data.command && savedButton.command &&
+            matchCommand(button_data.command, savedButton.command);
+        if (match) prefillInputs(command_inputs, match.values);
     }
 
     const button_template = createButtonTemplate(button_data);
@@ -69,15 +75,18 @@ function setup_regular_edit(button_data, folder_name, folder_data, column, row, 
     personalization_div.append(colorLabel, colorInput, text_color_input);
     dialog_content.appendChild(personalization_div);
     dialog_content.appendChild(sizeSlider);
+    dialog_content.appendChild(createButtonOptions(button_data, savedButton));
 
     const submit_button = document.createElement("button");
     submit_button.textContent = "Update";
     submit_button.classList.add("submit_button");
     submit_button.addEventListener("click", function () {
+        // Untouched inputs keep the saved command exactly as it was.
+        const keep = inputsChanged() ? null : savedButton;
         if (button_data.commands && typeof button_data.commands === "object" && !button_data.command && button_data.actions) {
-            updateActionsButton(button_data, folder_name, folder_data, column, row, savedButton.constructor, buttonIndex);
+            updateActionsButton(button_data, folder_name, folder_data, column, row, savedButton.constructor, buttonIndex, keep);
         } else {
-            updateButton(button_data, folder_name, folder_data, column, row, savedButton.constructor, buttonIndex);
+            updateButton(button_data, folder_name, folder_data, column, row, savedButton.constructor, buttonIndex, keep);
         }
         document.getElementById("button_creator_dialog").close();
         window.dialogopen = false;
@@ -85,7 +94,7 @@ function setup_regular_edit(button_data, folder_name, folder_data, column, row, 
     dialog_content.appendChild(submit_button);
 }
 
-async function updateButton(button_data, folder_name, folder_data, column, row, constructor_id, buttonIndex) {
+async function updateButton(button_data, folder_name, folder_data, column, row, constructor_id, buttonIndex, keep = null) {
     const dialog = document.getElementById("button_creator_dialog");
     const inputs = Object.fromEntries([...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input]));
 
@@ -104,8 +113,7 @@ async function updateButton(button_data, folder_name, folder_data, column, row, 
         command: replacePlaceholders(button_data.command),
         column: col,
         row: r,
-        endcolumn: col + 1,
-        endrow: r + 1,
+        ...savedSize(folder_data.buttons[buttonIndex], col, r),
         background_color: inputs.background_color?.value || "#1e1e1e",
         text_color: inputs.text_color?.value || "#ffffff",
         btn_text: inputs.button_text?.value,
@@ -129,6 +137,12 @@ async function updateButton(button_data, folder_name, folder_data, column, row, 
         obj.max = button_data.max;
     }
 
+    if (keep) {
+        obj.command = keep.command;
+        if (keep.collect_data_from) obj.collect_data_from = keep.collect_data_from;
+    }
+    applyButtonOptions(obj);
+
     await Promise.all(Object.values(inputs).map(async (input) => {
         if (input.type === "file" && input.files.length > 0) {
             const fileData = await handleFileUpload(input.files[0]);
@@ -140,13 +154,13 @@ async function updateButton(button_data, folder_name, folder_data, column, row, 
 
     try {
         const result = await uploadFolderData(folder_name, folder_data);
-        updateGrid(result.folder);
+        deckNav.showPage(folder_name, result.folder);
     } catch (error) {
         console.error("Error updating button:", error);
     }
 }
 
-async function updateActionsButton(button_data, folder_name, folder_data, column, row, constructor_id, buttonIndex) {
+async function updateActionsButton(button_data, folder_name, folder_data, column, row, constructor_id, buttonIndex, keep = null) {
     const dialog = document.getElementById("button_creator_dialog");
     const inputs = Object.fromEntries([...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input]));
 
@@ -164,8 +178,7 @@ async function updateActionsButton(button_data, folder_name, folder_data, column
     const obj = {
         column: col,
         row: r,
-        endcolumn: col + 1,
-        endrow: r + 1,
+        ...savedSize(folder_data.buttons[buttonIndex], col, r),
         background_color: inputs.background_color?.value || "#1e1e1e",
         text_color: inputs.text_color?.value || "#ffffff",
         btn_text: inputs.button_text?.value,
@@ -178,9 +191,18 @@ async function updateActionsButton(button_data, folder_name, folder_data, column
         obj.image_size = inputs.img_size?.value || "80";
     }
 
+    applyButtonOptions(obj);
+
     let hasConfiguredAction = false;
 
     button_data.actions.forEach(action => {
+        if (keep) {
+            if (keep[action]) {
+                obj[action] = keep[action];
+                hasConfiguredAction = true;
+            }
+            return;
+        }
         if (!inputs[action] || inputs[action].value === "None") return;
 
         hasConfiguredAction = true;
@@ -239,7 +261,7 @@ async function updateActionsButton(button_data, folder_name, folder_data, column
 
     try {
         const result = await uploadFolderData(folder_name, folder_data);
-        updateGrid(result.folder);
+        deckNav.showPage(folder_name, result.folder);
     } catch (error) {
         console.error("Error updating actions button:", error);
     }
@@ -252,105 +274,7 @@ const setup_multiaction_edit = (button_data, folder_name, folder_data, column, r
 
     const localButtonData = structuredClone(window.buttonData || {});
 
-    const dropzone = document.createElement("DIV");
-    dropzone.classList.add("multiaction_dropzone");
-    dropzone.addEventListener("dragover", (e) => e.preventDefault());
-
-    // Add the label
-    const dropLabel = document.createElement("H2");
-    dropLabel.textContent = "Drop the buttons here";
-    dropLabel.classList.add("multiaction_dropzone__label");
-    dropzone.appendChild(dropLabel);
-
-    const dragHandlers = createDragHandlers(dropzone);
-    dropzone.addEventListener("drop", handleDrop);
-    dialog_content.appendChild(dropzone);
-
-    function handleDrop(e) {
-        e.preventDefault();
-        if (e.dataTransfer.types.includes("application/x-reorder")) return;
-
-        const id = e.dataTransfer.getData("text/plain");
-        const buttonData = localButtonData?.[id];
-        if (!buttonData) return;
-
-        const container = buildMultiactionButtonContainer(id, buttonData, localButtonData, dragHandlers);
-        dropzone.appendChild(container);
-
-        dropLabel.style.display = "none";
-    }
-
-    // Pre-populate saved actions
-    if (savedButton.actions && Array.isArray(savedButton.actions) && savedButton.actions.length) {
-        dropLabel.style.display = "none";
-        savedButton.actions.forEach(actionData => {
-            if (!actionData.command) return;
-
-            let matchedId = null;
-            let matchedButtonData = null;
-
-            for (const [id, btnData] of Object.entries(localButtonData)) {
-                if (btnData.command && actionData.command.startsWith(btnData.command.split('{')[0])) {
-                    matchedId = id;
-                    matchedButtonData = structuredClone(btnData);
-                    break;
-                }
-            }
-
-            if (!matchedId) {
-                const createElement = (tag, classes = [], attributes = {}) => {
-                    const el = document.createElement(tag);
-                    if (classes.length) el.classList.add(...classes);
-                    if (attributes.text) el.textContent = attributes.text;
-                    return el;
-                };
-                const buttonContainer = createElement("div", ["multiaction_button_container"]);
-                buttonContainer.draggable = true;
-                buttonContainer.addEventListener("dragstart", dragHandlers.handleButtonDragStart);
-                buttonContainer.addEventListener("dragend", dragHandlers.handleButtonDragEnd);
-                buttonContainer.addEventListener("dragover", dragHandlers.handleButtonDragOver);
-                buttonContainer.dataset.command = actionData.command;
-
-                const header = createElement("div", ["button_header"]);
-                const leftContainer = createElement("div", ["buttondata_container"]);
-                const title = createElement("span", ["button_title"], { text: actionData.command });
-                leftContainer.appendChild(title);
-
-                const removeBtn = createElement("span", ["buttondata_cancel"], { text: "✖" });
-                removeBtn.addEventListener("click", () => buttonContainer.remove());
-
-                header.appendChild(leftContainer);
-                header.appendChild(removeBtn);
-                buttonContainer.appendChild(header);
-                dropzone.appendChild(buttonContainer);
-                return;
-            }
-
-            const extractedValues = {};
-            if (matchedButtonData.command) {
-                const placeholders = matchedButtonData.command.match(/\{(.*?)\}/g)?.map(v => v.replace(/[{}]/g, "")) || [];
-                const templateParts = matchedButtonData.command.split(/\s+/);
-                const actualParts = actionData.command.split(/\s+/);
-                placeholders.forEach(placeholder => {
-                    const templateIndex = templateParts.findIndex(part => part.includes(`{${placeholder}}`));
-                    if (templateIndex !== -1 && actualParts[templateIndex]) {
-                        extractedValues[placeholder] = actualParts[templateIndex];
-                    }
-                });
-            }
-
-            const container = buildMultiactionButtonContainer(matchedId, matchedButtonData, localButtonData, dragHandlers);
-
-            setTimeout(() => {
-                Object.entries(extractedValues).forEach(([name, value]) => {
-                    const inputElement = container.querySelector(`[name="${name}"]`);
-                    if (inputElement) inputElement.value = value;
-                });
-            }, 50);
-
-            dropzone.appendChild(container);
-        });
-    }
+    dialog_content.appendChild(createMultiactionEditor(localButtonData, savedButton));
 
     const button_template = createButtonTemplate(button_data);
     dialog_content.appendChild(button_template);
@@ -386,37 +310,37 @@ const setup_multiaction_edit = (button_data, folder_name, folder_data, column, r
     personalization_div.append(colorLabel, colorInput, text_color_input);
     dialog_content.appendChild(personalization_div);
     dialog_content.appendChild(sizeSlider);
+    dialog_content.appendChild(createButtonOptions(button_data, savedButton));
 
     const submit_button = createElement("button", ["submit_button"], { text: "Update" });
     submit_button.addEventListener("click", () => {
-        updateMultiactionButton(button_data, folder_name, folder_data, column, row, localButtonData, constructor_id ?? savedButton.constructor, buttonIndex);
+        if (!updateMultiactionButton()) return;
         dialog.close();
         window.dialogopen = false;
     });
     dialog_content.appendChild(submit_button);
 
-    async function updateMultiactionButton(button_data, folder_name, folder_data, column, row, localButtonData, constructor_id, buttonIndex) {
-        const dialog = document.getElementById("button_creator_dialog");
+    // Returns false, leaving the dialog open, when a sequence is empty.
+    function updateMultiactionButton() {
         const inputs = Object.fromEntries(
             [...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input])
         );
 
-        const actions = collectMultiactionButtons(localButtonData);
-        if (!actions.length) {
-            alert("Multiaction button must contain at least one button");
-            return;
+        const sequences = dialog.querySelector(".multiaction_editor").collect();
+        if (!sequences) {
+            alert(getTranslation("MULTI_EMPTY"));
+            return false;
         }
         const obj = {
             command: "__multiaction__",
             column,
             row,
-            endcolumn: column + 1,
-            endrow: row + 1,
-            btn_text: inputs.button_text?.value,
+            ...savedSize(savedButton, column, row),
+            btn_text: inputs.button_text?.value ?? savedButton.btn_text,
             background_color: inputs.background_color?.value || "#1e1e1e",
             text_color: inputs.text_color?.value || "#ffffff",
-            constructor: constructor_id,
-            actions
+            constructor: constructor_id ?? savedButton.constructor,
+            ...sequences
         };
 
         if (inputs.img_size || !document.querySelector(".button_image").src.includes("empty_img")) {
@@ -425,9 +349,12 @@ const setup_multiaction_edit = (button_data, folder_name, folder_data, column, r
             obj.image_size = inputs.img_size?.value || "80";
         }
 
+        applyButtonOptions(obj);
         folder_data.buttons[buttonIndex] = obj;
 
-        const result = await uploadFolderData(folder_name, folder_data);
-        updateGrid(result.folder);
+        uploadFolderData(folder_name, folder_data)
+            .then(result => deckNav.showPage(folder_name, result.folder))
+            .catch(error => console.error("Error saving multi-action:", error));
+        return true;
     }
 };

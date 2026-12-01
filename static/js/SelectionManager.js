@@ -98,6 +98,7 @@ class Selection {
 
     _handleDrop(e) {
         e.preventDefault();
+        if (deckNav.isDynamic()) return;
         const id = e.dataTransfer.getData('text/plain');
         const el = document.getElementById(id);
         const sel = document.querySelectorAll(".grid-item.selected");
@@ -119,7 +120,7 @@ class Selection {
         Object.assign(el.style, { gridArea: `${row} / ${col} / ${row + 1} / ${col + 1}` });
         Object.assign(btn, { row, column: col, endrow: row + 1, endcolumn: col + 1 });
 
-        uploadFolderData(folder_name, folder_data).then(res => updateGrid(res.folder)).catch(console.error);
+        uploadFolderData(folder_name, folder_data).then(res => deckNav.showPage(folder_name, res.folder)).catch(console.error);
     }
 }
 
@@ -162,5 +163,5 @@ function resize_element(el) {
     Object.assign(el.style, { gridArea: `${minR} / ${minC} / ${maxR + 1} / ${maxC + 1}` });
     Object.assign(btn, { row: minR, column: minC, endrow: maxR + 1, endcolumn: maxC + 1 });
 
-    uploadFolderData(folder_name, folder_data).then(res => updateGrid(res.folder)).catch(console.error);
+    uploadFolderData(folder_name, folder_data).then(res => deckNav.showPage(folder_name, res.folder)).catch(console.error);
 }

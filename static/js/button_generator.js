@@ -20,33 +20,7 @@ const setup_multiaction = (button_data, folder_name, folder_data, column, row, c
 
     const localButtonData = structuredClone(window.buttonData || {});
 
-    const dropzone = document.createElement("DIV");
-    dropzone.classList.add("multiaction_dropzone");
-
-    // Add the label
-    const dropLabel = document.createElement("H2");
-    dropLabel.textContent = "Drop the buttons here";
-    dropLabel.classList.add("multiaction_dropzone__label");
-    dropzone.appendChild(dropLabel);
-
-    dropzone.addEventListener("dragover", (e) => e.preventDefault());
-
-    const dragHandlers = createDragHandlers(dropzone);
-    dropzone.addEventListener("drop", handleDrop);
-    dialog_content.appendChild(dropzone);
-
-    function handleDrop(e) {
-        e.preventDefault();
-        if (e.dataTransfer.types.includes("application/x-reorder")) return;
-
-        const id = e.dataTransfer.getData("text/plain");
-        const buttonData = localButtonData?.[id];
-        if (!buttonData) return;
-
-        const container = buildMultiactionButtonContainer(id, buttonData, localButtonData, dragHandlers);
-        dropzone.appendChild(container);
-        dropLabel.style.display = "none";
-    }
+    dialog_content.appendChild(createMultiactionEditor(localButtonData));
 
     const button_template = createButtonTemplate(button_data);
     dialog_content.appendChild(button_template);
@@ -63,12 +37,16 @@ const setup_multiaction = (button_data, folder_name, folder_data, column, row, c
     personalization_div.append(colorLabel, colorInput, text_color_input);
     dialog_content.appendChild(personalization_div);
     dialog_content.appendChild(sizeSlider);
+    dialog_content.appendChild(createButtonOptions(button_data));
 
     const submit_button = createElement("button", ["submit_button"], { text: "Submit" });
     submit_button.addEventListener("click", () => {
-        buildMultiactionButton(button_data, folder_name, folder_data, column, row, localButtonData, constructor_id);
-        dialog.close();
-        window.dialogopen = false;
+        buildMultiactionButton(button_data, folder_name, folder_data, column, row, constructor_id)
+            .then((saved) => {
+                if (!saved) return;
+                dialog.close();
+                window.dialogopen = false;
+            });
     });
     dialog_content.appendChild(submit_button);
 };
@@ -113,6 +91,7 @@ const generate_button = (button_data, folder_name, folder_data, column, row, con
     personalization_div.append(colorLabel, colorInput, text_color_input);
     dialog_content.appendChild(personalization_div);
     dialog_content.appendChild(sizeSlider);
+    dialog_content.appendChild(createButtonOptions(button_data));
 
     const submit_button = document.createElement("button");
     submit_button.textContent = "Submit";

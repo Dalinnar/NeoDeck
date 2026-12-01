@@ -170,6 +170,39 @@ function get_folder_data(page) {
             rowInput.value = currentFolderData.rows || 3;
             rowLabel.appendChild(rowInput);
 
+            const appsLabel = document.createElement("label");
+            appsLabel.textContent = getTranslation("FOLDER_APPS");
+            const appsInput = document.createElement("input");
+            appsInput.type = "text";
+            appsInput.id = `apps-${page}`;
+            appsInput.placeholder = "obs64.exe, code.exe";
+            appsInput.value = (currentFolderData.apps || []).join(", ");
+            appsLabel.appendChild(appsInput);
+
+            // Clicking an open app appends it to the list.
+            const appPicker = document.createElement("select");
+            appPicker.add(new Option(getTranslation("FOLDER_ADD_APP"), ""));
+            fetch("/deck/apps")
+                .then(response => response.json())
+                .then(apps => apps.forEach(app => appPicker.add(new Option(app, app))))
+                .catch(error => console.error("Error listing apps:", error));
+            appPicker.addEventListener("change", () => {
+                const apps = appsInput.value.split(",").map(a => a.trim()).filter(Boolean);
+                if (appPicker.value && !apps.includes(appPicker.value)) apps.push(appPicker.value);
+                appsInput.value = apps.join(", ");
+                appPicker.value = "";
+            });
+
+            const autoExitLabel = document.createElement("label");
+            autoExitLabel.classList.add("option_row");
+            const autoExitInput = document.createElement("input");
+            autoExitInput.type = "checkbox";
+            autoExitInput.id = `auto-exit-${page}`;
+            autoExitInput.checked = Boolean(currentFolderData.auto_exit);
+            const autoExitText = document.createElement("span");
+            autoExitText.textContent = getTranslation("OPT_AUTO_EXIT");
+            autoExitLabel.append(autoExitInput, autoExitText);
+
             const saveButton = document.createElement("button");
             saveButton.textContent = getTranslation("save");
             saveButton.onclick = () => update_folder_data(page);
@@ -184,6 +217,9 @@ function get_folder_data(page) {
             configDiv.appendChild(document.createElement("br"));
             configDiv.appendChild(rowLabel);
             configDiv.appendChild(document.createElement("br"));
+            configDiv.appendChild(appsLabel);
+            configDiv.appendChild(appPicker);
+            configDiv.appendChild(autoExitLabel);
             configDiv.appendChild(saveButton);
 
             pageDiv.appendChild(configDiv);
@@ -208,54 +244,9 @@ function update_folder_data(page) {
     currentFolderData.background = background;
     currentFolderData.columns = parseInt(columns, 10);
     currentFolderData.rows = parseInt(rows, 10);
-
-    let uploadPromise = Promise.resolve();
-
-    if (input) {
-        let formData = new FormData();
-        formData.append("file", input);
-        formData.append("info", "background_image");
-
-        uploadPromise = fetch("/upload_file", {
-            method: 'POST',
-            body: formData,
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                currentFolderData.background_img = data.file_path.replace(/\\/g, "/");
-            }
-        });
-    } else if (currentFolderData.background_img === "remove_image") {
-        currentFolderData.background_img = "remove_image";
-    }
-
-    uploadPromise.then(() => {
-        fetch(`update_folder_data/${page}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(currentFolderData),
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                console.log("Datos actualizados correctamente.");
-                folder(page);
-            }
-        });
-    });
-}
-
-function update_folder_data(page) {
-    let input = document.getElementById(`bg-image-${page}`).files[0];
-
-    const background = document.getElementById(`background-${page}`).value;
-    const columns = document.getElementById(`columns-${page}`).value;
-    const rows = document.getElementById(`rows-${page}`).value;
-
-    currentFolderData.background = background;
-    currentFolderData.columns = parseInt(columns, 10);
-    currentFolderData.rows = parseInt(rows, 10);
+    currentFolderData.auto_exit = document.getElementById(`auto-exit-${page}`).checked;
+    currentFolderData.apps = document.getElementById(`apps-${page}`).value
+        .split(",").map(app => app.trim().toLowerCase()).filter(Boolean);
 
     let uploadPromise = Promise.resolve(); // Si no hay archivo, esta promesa se resuelve inmediatamente
 

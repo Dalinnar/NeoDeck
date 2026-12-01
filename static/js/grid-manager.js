@@ -45,6 +45,7 @@ window.ButtonFactory = ButtonFactory; // importante para plugins
 class GridManager {
   constructor() {
     this.occupiedPositions = new Set();
+    this.buttons = []; // instances currently on screen
   }
 
   updateGrid(pageData) {
@@ -60,6 +61,7 @@ class GridManager {
     if (pageData.background) {
       main_container.style.background = pageData.background;
     }
+    main_container.style.backgroundImage = "";
     if (pageData.background_img) {
       Object.assign(main_container.style, {
         backgroundImage: `url(${pageData.background_img})`,
@@ -76,6 +78,7 @@ class GridManager {
 
     container.innerHTML = "";
     this.occupiedPositions.clear();
+    this.buttons = [];
 
     const rows = Number(pageData.rows);
     const cols = Number(pageData.columns);
@@ -119,6 +122,7 @@ class GridManager {
       const element = button.createElement();
 
       if (element) {
+        this.buttons.push(button);
         container.appendChild(element);
         this.occupiedPositions.add(`${buttonData.row}-${buttonData.column}`);
       }
@@ -157,6 +161,8 @@ class BaseButton {
     this.data = buttonData;
     this.index = index;
     this.element = null;
+    this.toggled = false;
+    this.lockedUntil = 0; // ignore polled state while the user's change lands
   }
 
   createElement() {
@@ -210,15 +216,62 @@ class BaseButton {
   }
 
   addToggleable() {
-    // Fetch initial state only 1 vez
+    // Initial state; liveState keeps it up to date where the server can.
     request_data(this.data.command, "get").then((data) => {
-      if (data) this.element.classList.add("toggled");
+      if (data !== null) this.applyState(data);
     });
+  }
 
-    // Toggle visual only
-    this.element.addEventListener("click", () => {
-      this.element.classList.toggle("toggled");
-    });
+  /* ------------------------- */
+  /*           STATE           */
+  /* ------------------------- */
+
+  getStateCommand() {
+    const command = this.data.command;
+    const hasState = this.data.toggleable || command?.startsWith("!");
+    return hasState ? command : null;
+  }
+
+  applyState(value) {
+    if (Date.now() < this.lockedUntil) return;
+    if (Boolean(value) !== this.toggled) this.setToggled(Boolean(value));
+  }
+
+  lockState(ms = 1500) {
+    this.lockedUntil = Date.now() + ms;
+  }
+
+  setToggled(on) {
+    this.toggled = on;
+    this.element.classList.toggle("toggled", on);
+    this.applyAppearance(on);
+  }
+
+  // Swap in the "on" look configured in the button's on_appearance.
+  applyAppearance(on) {
+    const appearance = this.data.on_appearance;
+    if (!appearance) return;
+    const custom = on ? appearance : {};
+
+    this.element.classList.toggle("custom-on", on);
+    this.element.style.backgroundColor = custom.background_color || this.data.background_color;
+    this.element.style.color = custom.text_color || this.data.text_color;
+    this._swapChild("img", custom.image, this.data.image, () => this.addImage(), "src");
+    this._swapChild("h3", custom.text, this.data.btn_text, () => this.addText(), "innerText");
+  }
+
+  // Show `onValue` in the button's image or label, creating it if the button
+  // has none while off.
+  _swapChild(tag, onValue, offValue, create, property) {
+    let child = this.element.querySelector(`:scope > ${tag}`);
+    if (!child && onValue) {
+      create();
+      child = this.element.querySelector(`:scope > ${tag}:last-of-type`);
+      child.dataset.onOnly = "true";
+    }
+    if (!child) return;
+    if (!onValue && child.dataset.onOnly) child.remove();
+    else child[property] = onValue || offValue;
   }
 
   /* ------------------------- */
@@ -231,26 +284,53 @@ class BaseButton {
   }
 
   setupCommandExecution() {
-    const cmd = this.data.command;
-    if (!cmd) return;
+    if (!this.hasPressAction()) return;
 
-    const clickActions = [];
+    const run = () => {
+      if (!window.menu_open) this.press();
+    };
 
-    if (cmd.startsWith("$")) {
-      clickActions.push(() => eval(cmd.slice(1)));
+    if (this.data.hold_to_confirm) attachHoldToConfirm(this.element, run);
+    else this.element.addEventListener("click", run);
+  }
+
+  hasPressAction() {
+    const command = this.data.command;
+    return Boolean(command && (command.startsWith("$") || command.startsWith("/")));
+  }
+
+  async press() {
+    const command = this.data.command;
+
+    if (command.startsWith("$")) {
+      deckNav.notePress(this.data);
+      eval(command.slice(1));
+      return;
     }
 
-    if (cmd.startsWith("/")) {
-      clickActions.push(() => request_data(cmd));
+    const wasToggled = this.toggled;
+    if (this.data.toggleable) {
+      this.lockState();
+      this.setToggled(!wasToggled);
     }
+    await this.runTrigger(command, () => {
+      if (this.data.toggleable) this.setToggled(wasToggled);
+    });
+  }
 
-    if (clickActions.length > 0) {
-      this.element.addEventListener("click", () => {
-        if (!window.menu_open) {
-          clickActions.forEach((fn) => fn());
-        }
-      });
+  async runTrigger(command, onFailure) {
+    const view = deckNav.view;
+    if (await send_command(command)) {
+      deckNav.autoExit(view);
+    } else {
+      onFailure?.();
+      this.flashError();
     }
+  }
+
+  flashError() {
+    this.element.classList.add("failed");
+    setTimeout(() => this.element.classList.remove("failed"), 800);
   }
 
   /* ------------------------- */
@@ -277,7 +357,7 @@ class BaseButton {
       clearTimeout(state.holdTimeout);
       state.holdTimeout = setTimeout(() => {
         state.isHolding = true;
-        if (dd.hold) request_data(dd.hold);
+        if (dd.hold) this.runTrigger(dd.hold);
       }, state.holdThreshold);
     };
 
@@ -298,7 +378,7 @@ class BaseButton {
       // DOUBLE CLICK
       if (diff < state.doubleClickThreshold) {
         clearTimeout(state.clickTimeout);
-        if (dd.double_click) request_data(dd.double_click);
+        if (dd.double_click) this.runTrigger(dd.double_click);
         state.lastClickTime = 0;
         return;
       }
@@ -307,7 +387,7 @@ class BaseButton {
       state.lastClickTime = now;
       if (dd.single_click) {
         state.clickTimeout = setTimeout(() => {
-          request_data(dd.single_click);
+          this.runTrigger(dd.single_click);
         }, state.doubleClickThreshold);
       }
     };
@@ -490,12 +570,17 @@ class SliderButton extends BaseButton {
   createSlider() {
     const range = document.createElement("input");
 
+    this.range = range;
+    this.element.addEventListener("pointerdown", () => {
+      this.dragging = true;
+      window.addEventListener("pointerup", () => {
+        this.dragging = false;
+        this.lockState();
+      }, { once: true });
+    });
+
     request_data(this.data.command, "get").then((data) => {
-      if (data) {
-        range.value = data;
-        if (this.knob) this.updateKnobRotation(this.knob, data);
-        if (this.sliderTrack) this.updateSliderFill(data);
-      }
+      if (data !== null) this.applyState(data);
     });
 
     Object.assign(range, {
@@ -515,6 +600,22 @@ class SliderButton extends BaseButton {
       this.element.appendChild(range);
       this.createTrack(range);
     }
+  }
+
+  applyState(value) {
+    const number = Number(value);
+    if (this.dragging || Date.now() < this.lockedUntil || !this.range || Number.isNaN(number)) return;
+
+    this.range.value = number;
+    if (this.knob) {
+      if (number > 0 && this.isMuted) {
+        this.isMuted = false;
+        this.knob.classList.remove("knob--muted");
+        this.knobOuter.classList.remove("knob-outer--muted");
+      }
+      this.updateKnobRotation(this.knob, number);
+    }
+    if (this.sliderTrack) this.updateSliderFill(number);
   }
 
   createKnob(range) {
@@ -1157,37 +1258,79 @@ class ScrollPadButton extends BaseButton {
 
 
 
+// Which multi-action buttons are on their second sequence, kept across renders.
+const alternateStates = new Map();
+
 class MultiActionButton extends BaseButton {
-  constructor(buttonData, index) {
-    super(buttonData, index);
+  stateKey() {
+    return `${window.folder_name}:${this.data.row}:${this.data.column}`;
   }
 
-  setupCommandExecution() {
-    // IMPORTANT: override BaseButton behavior
-    const actions = this.data.actions;
-    if (!Array.isArray(actions) || actions.length === 0) return;
+  addContent() {
+    super.addContent();
+    if (this.data.alt_actions?.length && alternateStates.get(this.stateKey())) {
+      this.setToggled(true);
+    }
+  }
 
-    this.element.addEventListener("click", () => {
-      if (window.menu_open) return;
+  getStateCommand() {
+    return null;
+  }
 
-      actions.forEach(action => {
-        if (!action.command) return;
+  hasPressAction() {
+    return Array.isArray(this.data.actions) && this.data.actions.length > 0;
+  }
 
-        const cmd = action.command;
+  async press() {
+    if (this.running) return;
+    this.running = true;
+    this.element.classList.add("running");
 
-        if (cmd.startsWith("$")) {
-          try {
-            eval(cmd.slice(1));
-          } catch (e) {
-            console.error("MultiAction eval error:", e);
-          }
+    const view = deckNav.view;
+    const key = this.stateKey();
+    const alternates = Boolean(this.data.alt_actions?.length);
+    const second = alternates && this.toggled;
+
+    try {
+      const { ok, navigated } = await this.runSteps(second ? this.data.alt_actions : this.data.actions);
+      if (!ok) return this.flashError();
+      if (alternates) {
+        alternateStates.set(key, !second);
+        this.setToggled(!second);
+      }
+      if (!navigated) deckNav.autoExit(view);
+    } finally {
+      this.running = false;
+      this.element.classList.remove("running");
+    }
+  }
+
+  // Runs the steps one after another and stops at the first failure.
+  async runSteps(steps) {
+    let navigated = false;
+
+    for (const step of steps) {
+      if (step.delay_ms !== undefined) {
+        await new Promise(resolve => setTimeout(resolve, step.delay_ms));
+        continue;
+      }
+      const command = step.command;
+      if (!command) continue;
+
+      if (command.startsWith("$")) {
+        navigated = true;
+        try {
+          deckNav.notePress(this.data);
+          await eval(command.slice(1));
+        } catch (e) {
+          console.error("MultiAction eval error:", e);
+          return { ok: false, navigated };
         }
-
-        if (cmd.startsWith("/") || cmd.startsWith("!")) {
-          request_data(cmd);
-        }
-      });
-    });
+      } else if (command.startsWith("/") || command.startsWith("!")) {
+        if (!await send_command(command)) return { ok: false, navigated };
+      }
+    }
+    return { ok: true, navigated };
   }
 }
 
