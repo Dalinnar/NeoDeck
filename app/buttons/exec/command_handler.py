@@ -31,7 +31,7 @@ def python(message):
         threads[-1].start()
         
     else:
-        exec(message.replace("/exec", "").replace("type:single_line", "").strip())
+        python_code.run(message.replace("/exec", "").replace("type:single_line", "").strip())
 
 
 def batch(message):
