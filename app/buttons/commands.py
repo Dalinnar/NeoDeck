@@ -1,19 +1,12 @@
 
 import json
-import subprocess
-import sys
-import pyautogui
 from flask import jsonify
 
 
 
 from app.buttons.catalogue import core
 from app.buttons.audio.volume import set_mixer_volume, get_app_volume
-from app.utils.firewall import fix_firewall_permission
-from app.utils.kill_nircmd import kill_nircmd
 from app.utils.logger import log
-
-from . import actions, audio
 
 def get_monitors(requested_monitors):
     global monitors_map
@@ -61,23 +54,11 @@ def process_command(message: str = None, command_type: str = "command"):
     return jsonify({"success": True})
 
 
-def run_shell(command: str):
-    # Returns nothing: a Popen object can't be sent back to the deck.
-    subprocess.Popen(command, shell=True)
+# The buttons and their commands are declared in app/buttons/catalogue, which
+# fills these tables below. Plugins add theirs when they load. Only commands
+# that no button declares are written here.
 
-
-def screensaver(message: str):
-    """'/screensaver [start|on]', '... hard' (monitor off) or '... off'."""
-    if message.endswith(("on", "/screensaver", "start")):
-        run_shell(r"%windir%\system32\scrnsave.scr /s")
-    elif message.endswith(("hard", "full", "black")):
-        run_shell('"lib/nircmd.exe" monitor off')
-        kill_nircmd()
-    elif message.endswith(("off", "false")):
-        pyautogui.press("CTRL")
-
-
-# What "#monitor" buttons can show, by track. Filled by the registry and plugins.
+# What "#monitor" buttons can show, by track.
 monitors_map = {}
 
 #it gets the current value of an command on initialization
@@ -89,28 +70,9 @@ getter_map = {
 # `plugin.live_getters`; see app/buttons/states.py.
 live_getters = set(getter_map)
 
-# Commands that have no button of their own. The buttons and their commands are
-# declared in app/buttons/catalogue.
-command_map ={
-        "/debug-send":              lambda: log.info("Debug message sent"),
-        "/bypass-windows-firewall": lambda: fix_firewall_permission(),
-        "/exit" :                   lambda: sys.exit("/exit received"),
-        #"/stop_sound":              lambda: soundboard.stopsound(),
-        "/screensaversettings":     lambda: run_shell("rundll32.exe desk.cpl,InstallScreenSaver toasters.scr"),
-
-        "/delete_folder":           lambda message: actions.delete_folder(message.replace("/delete_folder ", "")),
-        "/setmicrophone":           lambda message: audio.set_microphone_by_name(message.replace("/setmicrophone", "").strip()),
-        "/setoutputdevice":         lambda message: audio.set_speakers_by_name(message.replace("/setoutputdevice", "").strip()),
-        "!app_volume":              lambda message: set_mixer_volume(message),
-        "/firstplan":               lambda message: actions.bring_window_to_foreground(message),
-
-        #("/playsound", "/playlocalsound"):                      lambda message : soundboard.playsound(*soundboard.get_params(message)),
-        "/kill":                    lambda message: actions.killtask(message),
-        "/taskill":                 lambda message: actions.killtask(message),
-        "/taskkill":                lambda message: actions.killtask(message),
-        "/appvolume":               lambda message: actions.adjust_app_volume(message),
-
-        "/screensaver":             lambda message: screensaver(message),
-    }
+command_map = {
+    # the volume mixer folder creates a slider per app with this
+    "!app_volume":              lambda message: set_mixer_volume(message),
+}
 
 core.install(command_map, getter_map, live_getters, monitors_map)

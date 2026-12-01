@@ -10,13 +10,8 @@ from PIL import ImageGrab
 import pyperclip
 import win32api
 
-import comtypes
-import keyboard
 import pyautogui
 import pyperclip
-import win32gui
-from pycaw.pycaw import (AudioUtilities, IAudioEndpointVolume,
-                         ISimpleAudioVolume)
 
 
 from app.utils.logger import log
@@ -86,55 +81,6 @@ def _running_path(image_name):
         if exe and name and name.lower() == image_name.lower():
             return exe
     return None
-
-
-def adjust_app_volume(message):
-    """'/appvolume set 50 app.exe', '/appvolume +10 app.exe' or '-10'."""
-    parts = message.replace("/appvolume ", "").replace("set ", "set").split(maxsplit=1)
-    if len(parts) != 2:
-        log.warning(f"Invalid /appvolume command: '{message}'")
-        return
-
-    comtypes.CoInitialize()
-    try:
-        _change_app_volume(parts[0], parts[1].strip())
-    finally:
-        comtypes.CoUninitialize()
-
-
-def _change_app_volume(change, app_name):
-    for session in AudioUtilities.GetAllSessions():
-        if not session.Process or session.Process.name().lower() != app_name.lower():
-            continue
-
-        volume = session._ctl.QueryInterface(ISimpleAudioVolume)
-        old_percent = round(volume.GetMasterVolume() * 100)
-
-        if change.startswith("set"):
-            target = int(change[len("set"):])
-        elif change.startswith(("+", "-")):
-            step = int(change[1:] or 1)
-            target = old_percent + (step if change[0] == "+" else -step)
-        else:
-            log.warning(f"Invalid /appvolume change: '{change}'")
-            return
-
-        target = max(0, min(100, target))
-        volume.SetMasterVolume(target / 100.0, None)
-        log.debug(f"Volume of {app_name}: {old_percent} -> {target}")
-
-
-def bring_window_to_foreground(message):
-    window_name = message.replace("/firstplan", "").strip()
-
-    hwnd = window.get_by_name(window_name)
-    if hwnd:
-        win32gui.SetForegroundWindow(hwnd)
-        keyboard.press("ENTER")
-        log.success(f"Window '{window_name}' has been brought to the foreground")
-    else:
-        log.error(f"Window '{window_name}' not found")
-        raise RuntimeError(f"Window '{window_name}' not found")
 
 
 # Definir funciones específicas para cada monitor
