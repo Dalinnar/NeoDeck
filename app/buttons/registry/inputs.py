@@ -116,11 +116,13 @@ class Select(Input):
     options     a list of values, a {value: label} dict, or a function that
                 returns either, called when the dialog opens
     labels      English text for the values of a list
+    url         an endpoint that returns the options, instead of `options`
     omittable   a command may leave this value out: text that is not one of
                 the options is passed on to the next input
     """
     options: list | dict | Callable = field(default_factory=list, kw_only=True)
     labels: dict = field(default_factory=dict, kw_only=True)
+    url: str | None = field(default=None, kw_only=True)
     omittable: bool = field(default=False, kw_only=True)
 
     TYPE = "select"
@@ -132,7 +134,9 @@ class Select(Input):
 
     def serialize(self, command: str) -> dict:
         data = super().serialize(command)
-        if self.dynamic:
+        if self.url:
+            data["options_url"] = self.url
+        elif self.dynamic:
             query = urlencode({"command": command, "input": self.name})
             data["options_url"] = f"/api/options?{query}"
         else:
@@ -143,7 +147,7 @@ class Select(Input):
     def convert(self, raw: str):
         # Dynamic options can change between saving and running, so only fixed
         # lists are checked.
-        if not self.dynamic and raw not in self.options:
+        if not self.dynamic and not self.url and raw not in self.options:
             raise ValueError(f"'{raw}' is not an option of '{self.name}'")
         return raw
 

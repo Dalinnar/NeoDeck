@@ -3,8 +3,9 @@ Turns the text after a command into keyword arguments.
 
 Commands are saved as text ("/copy copy_text_to_clipboard hello world"), with
 one value per input in order. Values are separated by single spaces, so only
-the last one may contain them. A field left empty in the dialog leaves nothing
-between two spaces, and counts as not given.
+the last one may contain them; free text there is passed on exactly, leading
+spaces included. A field left empty in the dialog leaves nothing between two
+spaces, and counts as not given.
 """
 
 
@@ -16,7 +17,7 @@ def parse_arguments(inputs, text: str) -> dict:
         if not rest.strip():
             break
         if index == len(inputs) - 1:
-            token, remaining = rest.strip(), ""
+            token, remaining = rest if field.free_text else rest.strip(), ""
         else:
             token, _, remaining = rest.partition(" ")
 
@@ -25,7 +26,7 @@ def parse_arguments(inputs, text: str) -> dict:
         rest = remaining
 
         # Empty, or the placeholder a hidden input leaves in the command.
-        if token in ("", f"{{{field.name}}}"):
+        if token.strip() in ("", f"{{{field.name}}}"):
             continue
         values[field.param] = field.convert(token)
 

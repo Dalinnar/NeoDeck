@@ -155,9 +155,9 @@ def get_color_under_cursor():
 
 
 
-def open_file(message):
+def open_file(path):
     try:
-        direction = message.split(" ", 1)[1].strip().strip('"')  # remove quotes
+        direction = path.strip().strip('"')  # remove quotes
 
         if not os.path.exists(direction):
             raise FileNotFoundError(f"Path does not exist: {direction}")

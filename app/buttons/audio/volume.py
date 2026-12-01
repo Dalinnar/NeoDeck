@@ -64,18 +64,15 @@ def get_mute():
         print(f"Error en get_mute: {e}")
         return jsonify({"success": False, "message": f"Error obteniendo mute: {e}"})
 
-def get_toggle_mic(message):
+def get_toggle_mic(device_id):
     """
-    Get current mute state for a specific microphone by device id.
-    Format: '/toggle_mic {device-id}'
-    Example: '/toggle_mic {0.0.1.00000000}.{6acab3bb-ac45-4ef0-a1ac-e79e027ccc97}'
+    Get current mute state for a specific microphone by device id, such as
+    '{0.0.1.00000000}.{6acab3bb-ac45-4ef0-a1ac-e79e027ccc97}'.
     """
     try:
-        parts = message.split(maxsplit=1)
-        if len(parts) < 2:
+        device_id = device_id.strip()
+        if not device_id:
             return jsonify({"success": False, "message": "Format: '/toggle_mic <device_id>'"})
-
-        device_id = parts[1].strip()
 
         CoInitializeEx(COINIT_APARTMENTTHREADED)
         volume = _get_endpoint_volume_by_id(device_id)
@@ -91,18 +88,10 @@ def get_toggle_mic(message):
         except:
             pass
 
-def set_volume(message):
-    """Set volume using message format '!volume 50'"""
+def set_volume(level):
+    """Set the system volume, 0-100."""
     try:
-        parts = message.split()
-        if len(parts) < 2:
-            return jsonify({"success": False, "message": "Formato incorrecto. Usa '!volume 50'"})
-        try:
-            level = int(parts[1])
-            level = max(0, min(100, level))
-        except ValueError:
-            return jsonify({"success": False, "message": "Valor inválido. Usa '!volume 50'"})
-
+        level = max(0, min(100, int(level)))
         volume = _get_volume_interface()
         if volume.GetMute():
             volume.SetMute(0, None)
@@ -462,18 +451,15 @@ def _get_endpoint_volume_by_id(device_id):
     return cast(interface, POINTER(IAudioEndpointVolume))
 
 
-def toggle_mic(message):
+def toggle_mic(device_id):
     """
-    Toggle mute state for a specific microphone by device id.
-    Format: '/toggle_mic {device-id}'
-    Example: '/toggle_mic {0.0.1.00000000}.{6acab3bb-ac45-4ef0-a1ac-e79e027ccc97}'
+    Toggle mute state for a specific microphone by device id, such as
+    '{0.0.1.00000000}.{6acab3bb-ac45-4ef0-a1ac-e79e027ccc97}'.
     """
     try:
-        parts = message.split(maxsplit=1)
-        if len(parts) < 2:
+        device_id = device_id.strip()
+        if not device_id:
             return jsonify({"success": False, "message": "Format: '/toggle_mic <device_id>'"})
-
-        device_id = parts[1].strip()
 
         CoInitializeEx(COINIT_APARTMENTTHREADED)
         volume = _get_endpoint_volume_by_id(device_id)
