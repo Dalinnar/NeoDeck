@@ -76,7 +76,6 @@ def on_start():
     handle_shortcut()
     
     local_ip = get_local_ip()
-    if loaded_settings["neodeck"].get("ip") == "local_ip":
-        loaded_settings["neodeck"]["ip"] = local_ip
-        save_settings(loaded_settings)
+    if get_settings("neodeck", "ip") == "local_ip":
+        save_settings({"neodeck": {"ip": local_ip}})
     return local_ip

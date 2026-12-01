@@ -15,7 +15,7 @@ from app.utils.exit import exit_program
 from app.utils.firewall import fix_firewall_permission
 from app.utils.languages import get_language, get_languages_info, set_default_language, text
 from app.utils.logger import log
-from settings import get_port, loaded_settings, save_settings
+from settings import get_port, get_settings, save_settings
 
 from .config import open_config, open_plugins_folder, reload_config, restart_program, toggle_console
 from .qr import show_qrcode
@@ -54,8 +54,7 @@ def create_language_items(on_language_change):
 
 def update_language(new_lang, on_change=None):
     set_default_language(new_lang)
-    loaded_settings["neodeck"]["language"] = new_lang
-    save_settings(loaded_settings)
+    save_settings({"neodeck": {"language": new_lang}})
     if on_change:
         on_change()
 
@@ -82,8 +81,7 @@ def change_port_prompt():
         def save_port():
             val = port_entry.get()
             if val.isdigit() and 1 <= int(val) <= 65535 and val != str(get_port()):
-                loaded_settings["neodeck"]["port"] = int(val)
-                save_settings(loaded_settings)
+                save_settings({"neodeck": {"port": int(val)}})
                 prompt.destroy()
                 restart_program()
 
@@ -116,7 +114,7 @@ def build_menu(server_status, on_language_change, on_menu_refresh):
         1: text("server_online"),
         2: text("server_offline"),
     }
-    console_enabled = loaded_settings["neodeck"]["show_console"]
+    console_enabled = get_settings("neodeck", "show_console")
 
     return pystray.Menu(
         pystray.MenuItem(text("qr_code"), show_qrcode, default=True),

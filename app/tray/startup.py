@@ -5,7 +5,7 @@ import winshell
 from win32com.client import Dispatch
 
 from app.utils.logger import log
-from settings import BASE_DIR, loaded_settings
+from settings import BASE_DIR, get_settings
 
 
 def get_startup_shortcut_path():
@@ -33,7 +33,7 @@ def toggle_startup(on_change=None):
         else:
             target = os.path.join(
                 BASE_DIR,
-                "NeodeckLauncherConsole.exe" if loaded_settings["neodeck"]["show_console"] else "NeodeckLauncher.exe",
+                "NeodeckLauncherConsole.exe" if get_settings("neodeck", "show_console") else "NeodeckLauncher.exe",
             )
 
             shell = Dispatch("WScript.Shell")

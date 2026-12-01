@@ -11,13 +11,13 @@ from PIL import Image
 #from .settings.get_config import get_config, save_config
 from .logger import log
 from .languages import text
-from settings import loaded_settings,save_settings
+from settings import get_settings, save_settings
 
 from app.tray import get_tk_root
 
 def show_popup():
 
-    if not loaded_settings["neodeck"].get("show_popup", True):
+    if not get_settings("neodeck", "show_popup"):
         return
 
     def _show():
@@ -104,9 +104,7 @@ def show_popup():
 
             log.info("Disabling popup message")
 
-            loaded_settings["neodeck"]["show_popup"] = False
-
-            save_settings(loaded_settings)
+            save_settings({"neodeck": {"show_popup": False}})
 
             close()
 

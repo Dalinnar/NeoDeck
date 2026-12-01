@@ -17,7 +17,7 @@ from app.utils.exit import exit_program
 from app.utils.get_local_ip import get_local_ip
 from app.utils.logger import log
 from app.utils.serialization import objetify
-from settings import BASE_DIR, get_port, get_settings, loaded_settings, save_settings
+from settings import BASE_DIR, get_port, get_settings, save_settings
 
 local_ip = get_local_ip()
 
@@ -30,10 +30,9 @@ def reload_config():
 def toggle_console():
     """Toggles console visibility and restarts the entire application."""
     try:
-        loaded_settings["neodeck"]["show_console"] = not loaded_settings["neodeck"]["show_console"]
-        save_settings(loaded_settings)
+        show_console = not get_settings("neodeck", "show_console")
+        save_settings({"neodeck": {"show_console": show_console}})
 
-        show_console = loaded_settings["neodeck"]["show_console"]
         launcher_name = "NeodeckLauncherConsole.exe" if show_console else "NeodeckLauncher.exe"
         launcher_path = os.path.join(BASE_DIR, launcher_name)
 
@@ -45,7 +44,7 @@ def toggle_console():
 
 
 def restart_program(skip_update=False):
-    show_console = loaded_settings["neodeck"]["show_console"]
+    show_console = get_settings("neodeck", "show_console")
     launcher_name = "NeodeckLauncherConsole.exe" if show_console else "NeodeckLauncher.exe"
     launcher_path = os.path.join(BASE_DIR, launcher_name)
 
