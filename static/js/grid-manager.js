@@ -41,18 +41,50 @@ class ButtonFactory {
 }
 window.ButtonFactory = ButtonFactory; // importante para plugins
 
+// Refuses a move or resize that would overlap another button, so editing never
+// pushes the rest of the layout around.
+class NoOverlapEngine extends GridStack.Engine {
+  moveNodeCheck(node, o) {
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const w = clamp(o.w ?? node.w, 1, this.column);
+    const h = clamp(o.h ?? node.h, 1, this.maxRow);
+    const area = {
+      x: clamp(o.x ?? node.x, 0, this.column - w),
+      y: clamp(o.y ?? node.y, 0, this.maxRow - h),
+      w, h,
+    };
+    return this.collide(node, area) ? false : super.moveNodeCheck(node, o);
+  }
+}
+
+// pages.json positions are 1-based with exclusive ends; GridStack's are
+// 0-based with sizes. Generated folders send end == start, meaning one cell.
+function toWidget(button) {
+  return {
+    x: button.column - 1,
+    y: button.row - 1,
+    w: Math.max(1, (button.endcolumn ?? button.column) - button.column),
+    h: Math.max(1, (button.endrow ?? button.row) - button.row),
+  };
+}
+
+function toPosition({ x, y, w, h }) {
+  return { column: x + 1, row: y + 1, endcolumn: x + 1 + w, endrow: y + 1 + h };
+}
+
 // Grid Manager class
 class GridManager {
   constructor() {
-    this.occupiedPositions = new Set();
     this.buttons = []; // instances currently on screen
+    this.grid = null;
+    this.rows = 0;
+    this.sizeObserver = null;
   }
 
   updateGrid(pageData) {
     this.setupBackground(pageData);
     this.setupGridContainer(pageData);
     this.createButtons(pageData);
-    this.fillEmptyGridCells(pageData.rows, pageData.columns);
     this.setupAdditionalFeatures();
   }
 
@@ -76,27 +108,55 @@ class GridManager {
     const container = document.querySelector(".buttons-container");
     if (!container) return;
 
+    this.grid?.destroy(false);
+    this.grid = null;
     container.innerHTML = "";
-    this.occupiedPositions.clear();
     this.buttons = [];
 
     const rows = Number(pageData.rows);
     const cols = Number(pageData.columns);
     if (!rows || !cols) return;
 
-    Object.assign(container.style, {
-      display: "grid",
-      gridTemplateRows: `repeat(${rows}, 1fr)`,
-      gridTemplateColumns: `repeat(${cols}, 1fr)`,
-      aspectRatio: `${cols} / ${rows}`
-    });
+    this.rows = rows;
+    container.style.aspectRatio = `${cols} / ${rows}`;
+    container.style.setProperty("--columns", cols);
+
+    const element = document.createElement("div");
+    element.classList.add("grid-stack");
+    container.appendChild(element);
+
+    this.grid = GridStack.init({
+      column: cols,
+      minRow: rows,
+      maxRow: rows,
+      mode: "float",
+      margin: 4,
+      cellHeight: this._cellHeight(container),
+      staticGrid: true, // editable only while the menu is open
+      animate: false,
+      alwaysShowResizeHandle: true,
+      // no top handles: the edit and delete icons sit in those corners
+      resizable: { handles: "e,se,s,sw,w" },
+      draggable: { cancel: ".edit-btn, .delete-btn" },
+      engineClass: NoOverlapEngine,
+    }, element);
+
+    // Rows always divide the container's height, whatever the screen does.
+    if (!this.sizeObserver) {
+      this.sizeObserver = new ResizeObserver(() => {
+        this.grid?.cellHeight(this._cellHeight(container));
+      });
+      this.sizeObserver.observe(container);
+    }
+  }
+
+  _cellHeight(container) {
+    return Math.max(1, container.clientHeight / this.rows);
   }
 
   createButtons(pageData) {
     const container = document.querySelector(".buttons-container");
-    if (!container) return;
-    console.log("buttonData:")
-    console.log(pageData.buttons)
+    if (!container || !this.grid) return;
 
     if (pageData.buttons.length === 0) {
       const hint = document.createElement("div");
@@ -120,36 +180,68 @@ class GridManager {
     pageData.buttons.forEach((buttonData, index) => {
       const button = ButtonFactory.createButton(buttonData, index);
       const element = button.createElement();
+      if (!element) return;
 
-      if (element) {
-        this.buttons.push(button);
-        container.appendChild(element);
-        this.occupiedPositions.add(`${buttonData.row}-${buttonData.column}`);
-      }
+      const item = document.createElement("div");
+      item.classList.add("grid-stack-item");
+      const content = document.createElement("div");
+      content.classList.add("grid-stack-item-content");
+      content.appendChild(element);
+      item.appendChild(content);
+      item.buttonData = buttonData;
+
+      this.buttons.push(button);
+      this.grid.makeWidget(item, toWidget(buttonData));
     });
+
+    // GridStack may shift buttons that overlap or fall outside the grid.
+    // Remember where each was drawn so only the user's changes are saved.
+    this.grid.engine.nodes.forEach(node => {
+      node.el.drawnAt = this._positionKey(node);
+    });
+    this.grid.on("change", () => this.saveLayout());
   }
 
-  fillEmptyGridCells(rows, cols) {
-    const container = document.querySelector(".buttons-container");
-    if (!container) return;
+  _positionKey({ x, y, w, h }) {
+    return [x, y, w, h].join();
+  }
 
-    for (let r = 1; r <= rows; r++) {
-      for (let c = 1; c <= cols; c++) {
-        // Skip if this position already has a button
-        if (this.occupiedPositions.has(`${r}-${c}`)) {
-          continue;
-        }
+  saveLayout() {
+    if (deckNav.isDynamic()) return;
 
-        const element = document.createElement("div");
-        element.style.gridArea = `${r} / ${c}`;
-        element.classList.add("grid-item");
-        container.appendChild(element);
-      }
-    }
+    const moved = this.grid.engine.nodes.filter(
+      node => this._positionKey(node) !== node.el.drawnAt);
+    if (!moved.length) return;
+
+    moved.forEach(node => {
+      Object.assign(node.el.buttonData, toPosition(node));
+      node.el.drawnAt = this._positionKey(node);
+    });
+
+    // Re-rendering also rebuilds sliders, whose shape depends on their size.
+    const name = window.folder_name;
+    uploadFolderData(name, window.folder_data)
+      .then(result => deckNav.showPage(name, result.folder))
+      .catch(error => console.error("Error saving the layout:", error));
+  }
+
+  setEditable(editable) {
+    if (!this.grid) return;
+    this.grid.setStatic(!editable);
+    this.grid.el.classList.toggle("grid-editing", editable);
+  }
+
+  // The empty cell under a screen position, as saved coordinates, or null.
+  getEmptyCell(clientX, clientY) {
+    if (!this.grid) return null;
+    const box = this.grid.el.getBoundingClientRect();
+    const x = Math.floor((clientX - box.left) / (box.width / this.grid.getColumn()));
+    const y = Math.floor((clientY - box.top) / (box.height / this.rows));
+    const inside = x >= 0 && y >= 0 && x < this.grid.getColumn() && y < this.rows;
+    return inside && this.grid.isAreaEmpty(x, y, 1, 1) ? { column: x + 1, row: y + 1 } : null;
   }
 
   setupAdditionalFeatures() {
-    setupDragAndDrop();
     toggle_buttons_edition();
   }
 }
@@ -187,7 +279,6 @@ class BaseButton {
     Object.assign(this.element.style, {
       backgroundColor: this.data.background_color,
       color: this.data.text_color,
-      gridArea: `${this.data.row} / ${this.data.column} / ${this.data.endrow ?? this.data.row} / ${this.data.endcolumn ?? this.data.column}`,
     });
   }
 
@@ -898,7 +989,6 @@ class ScrollPadButton extends BaseButton {
     pad.tabIndex = 0;
 
     Object.assign(pad.style, {
-      gridArea: `${this.data.row} / ${this.data.column} / ${this.data.endrow ?? this.data.row} / ${this.data.endcolumn ?? this.data.column}`,
       backgroundColor: this.data.background_color || "transparent",
       color: this.data.text_color || "inherit",
       overflow: "hidden",

@@ -96,39 +96,61 @@ body {
 ========================= */
 
 .buttons-container {
+    position: relative;
     width: 98vw;
-    height: auto;
     max-height: 98vh;
-    display: grid;
-    gap: 8px;
-    align-content: center;
-    align-items: center;
-    justify-items: center;
+    min-height: 0;
     margin: auto;
 }
 
-.buttons-container>div {
-    width: 100%;
-    height: 100%;
-    padding: 1%;
-    background-color: rgba(24, 24, 28, 0.4);
-    display: flex;
+.buttons-container .grid-stack-item-content {
+    overflow: hidden;
+    border-radius: 20px;
+}
+
+.buttons-container .button_div {
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
-    transition: background 0.15s;
+    padding: 1%;
 }
 
-.buttons-container>div:empty:hover {
-    border: 1.5px dashed var(--border-hover);
-    background-color: var(--surface-2);
+/* Edit mode: show the cells, and let GridStack receive the pointer instead of
+   the button underneath. */
+.grid-stack.grid-editing {
+    background-image:
+        linear-gradient(to right, var(--border-hover) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border-hover) 1px, transparent 1px);
+    background-size: calc(100% / var(--columns)) var(--gs-cell-height);
+    box-shadow: inset -1px -1px 0 var(--border-hover);
 }
 
-.buttons-container .selected {
-    border: 2px solid var(--green);
-    background-color: var(--green-dim);
-    box-shadow: inset 0 0 0 1px var(--green-border);
+.grid-editing > .grid-stack-item {
+    cursor: move;
+}
+
+.grid-editing .button_div,
+.grid-editing .button_div * {
+    pointer-events: none !important;
+}
+
+.grid-editing .button_div .edit-btn,
+.grid-editing .button_div .edit-btn *,
+.grid-editing .button_div .delete-btn,
+.grid-editing .button_div .delete-btn * {
+    pointer-events: auto !important;
+}
+
+.grid-stack > .grid-stack-placeholder > .placeholder-content {
+    background: var(--accent-dim);
+    border: 2px dashed var(--accent);
+    border-radius: 20px;
+}
+
+/* the library draws dark grey handles, invisible on this theme */
+.grid-editing > .grid-stack-item > .ui-resizable-handle {
+    filter: invert(1) drop-shadow(0 0 2px rgba(255, 255, 255, 0.8));
 }
 
 /* =========================
@@ -222,10 +244,6 @@ body {
     -ms-user-select: none;
     user-select: none;
     pointer-events: none;
-}
-
-.grid-item {
-    border-radius: 4%;
 }
 
 /* =========================

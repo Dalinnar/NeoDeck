@@ -13,6 +13,8 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC&family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
     rel="stylesheet">
   <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <link rel="stylesheet" href="/static/vendor/gridstack/gridstack.min.css">
+  <script src="/static/vendor/gridstack/gridstack-all.js"></script>
   <script src="/static/js/grid-manager.js"></script>
 
   <script src="/static/js/utils.js"></script>
@@ -30,7 +32,6 @@
   <script src="/static/js/button_options.js"></script>
   <script src="/static/js/live_state.js"></script>
   <script defer src="/static/js/folderConfig.js"></script>
-  <script defer src="/static/js/SelectionManager.js"></script>
 
   {% for script in context["temp_scripts"] %}
   <script src="/temp/{{script}}"></script>
@@ -337,11 +338,13 @@
       // Touch swipe (mobile)
       document.addEventListener("touchstart", function (event) {
         if (window.isUsingScrollPad) return;
-        startX = event.touches[0].clientX;
+        // Dragging a button in edit mode is not a swipe.
+        startX = event.target.closest(".grid-editing .grid-stack-item")
+          ? null : event.touches[0].clientX;
       });
 
       document.addEventListener("touchend", function (event) {
-        if (window.isUsingScrollPad) return;
+        if (window.isUsingScrollPad || startX === null) return;
         const endX = event.changedTouches[0].clientX;
         if (Math.abs(startX - endX) > 50) toggleMenu();
       });
@@ -353,6 +356,8 @@
         const menu = document.querySelector(".menuContainer");
         // Dynamic folders are generated, so they cannot be edited.
         const isMenuVisible = menu.classList.contains("hidden") || override || deckNav.isDynamic();
+
+        gridManager.setEditable(!isMenuVisible);
 
         buttons.forEach((button) => {
           const existingSvg = button.querySelector("svg.delete-btn");
@@ -368,13 +373,6 @@
             if (!existingEdit) {
               button.appendChild(createEditOverlay(button));
             }
-          }
-
-          // Draggable only while in edit mode
-          if (!isMenuVisible) {
-            button.setAttribute("draggable", "true");
-          } else {
-            button.removeAttribute("draggable");
           }
         });
       }
@@ -395,9 +393,9 @@
         });
         svg.addEventListener("click", (event) => {
           event.stopPropagation();
-          const [row, col] = button.style.gridArea.split(" / ");
+          const { row, column } = button.closest(".grid-stack-item").buttonData;
           if (confirm(getTranslation("delete_button_confirm"))) {
-            remove_button_from_grid(row, col);
+            remove_button_from_grid(row, column);
           }
         });
         return svg;
@@ -418,8 +416,8 @@
         });
         editSvg.addEventListener("click", (event) => {
           event.stopPropagation();
-          const [row, col] = button.style.gridArea.split(" / ");
-          edit_button_in_grid(row, col);
+          const { row, column } = button.closest(".grid-stack-item").buttonData;
+          edit_button_in_grid(row, column);
         });
         return editSvg;
       }
@@ -488,69 +486,45 @@
 
 
     <!-- ============================================================
-  4. DRAG & DROP — Drag menu items onto grid slots
+  4. DRAG & DROP — Drag menu items onto empty cells
   Handles dragging .button_opt items from the menu panel and
-  dropping them onto empty grid cells to place new buttons.
+  dropping them onto the grid to place new buttons. Moving and
+  resizing placed buttons is GridStack's job (grid-manager.js).
 ============================================================ -->
     <script>
-      function setupDragAndDrop() {
-        document.addEventListener("dragover", (e) => e.preventDefault());
-
-        const menuButtons = document.querySelectorAll("#menuContainer .button_opt");
-        const deckSlots = document.querySelectorAll(".buttons-container div:empty");
-        const validButtonIds = new Set([...menuButtons].map((btn) => btn.id));
-
-        function createDragImage() {
-          const dragImage = document.createElement("div");
-          Object.assign(dragImage.style, {
-            width: "100px", height: "100px", opacity: "0.8",
-            backgroundColor: "rgba(0, 0, 0, 0.5)", borderRadius: "8px",
-            pointerEvents: "none", position: "absolute", zIndex: "9999",
-          });
-          document.body.appendChild(dragImage);
-          return dragImage;
-        }
-
-        menuButtons.forEach((button) => {
-          button.addEventListener("dragstart", (e) => {
-            const dragImage = createDragImage();
-            e.dataTransfer.setDragImage(dragImage, 50, 50);
-            e.dataTransfer.setData("text/plain", button.id);
-            button.addEventListener("dragend", () => dragImage.remove(), { once: true });
-          });
+      function createDragImage() {
+        const dragImage = document.createElement("div");
+        Object.assign(dragImage.style, {
+          width: "100px", height: "100px", opacity: "0.8",
+          backgroundColor: "rgba(0, 0, 0, 0.5)", borderRadius: "8px",
+          pointerEvents: "none", position: "absolute", zIndex: "9999",
         });
-
-        deckSlots.forEach((slot) => {
-          slot.addEventListener("drop", (e) => {
-            e.preventDefault();
-            const id = e.dataTransfer.getData("text/plain");
-            if (!validButtonIds.has(id) || deckNav.isDynamic()) return;
-
-            const buttonData = window.buttonData?.[id];
-            if (!buttonData) return;
-
-            const parent = slot.parentNode;
-            const parentRect = parent.getBoundingClientRect();
-            const slotRect = slot.getBoundingClientRect();
-
-            const getSize = (value) => parseFloat(value.replace("px", "")) || 1;
-            const columnWidth = getSize(
-              getComputedStyle(parent).getPropertyValue("grid-template-columns").split(" ")[0]
-            );
-            const rowHeight = getSize(
-              getComputedStyle(parent).getPropertyValue("grid-template-rows").split(" ")[0]
-            );
-
-            const col = Math.floor((slotRect.left - parentRect.left) / columnWidth) + 1;
-            const row = Math.floor((slotRect.top - parentRect.top) / rowHeight) + 1;
-
-            const cleanId = id.replace(/__btn_name$/, "");
-            generate_button(buttonData, window.folder_name, window.folder_data, col, row, id);
-          });
-        });
+        document.body.appendChild(dragImage);
+        return dragImage;
       }
 
-      window.addEventListener("load", setupDragAndDrop);
+      document.addEventListener("dragstart", (e) => {
+        const button = e.target.closest?.("#menuContainer .button_opt");
+        if (!button) return;
+        const dragImage = createDragImage();
+        e.dataTransfer.setDragImage(dragImage, 50, 50);
+        e.dataTransfer.setData("text/plain", button.id);
+        button.addEventListener("dragend", () => dragImage.remove(), { once: true });
+      });
+
+      document.addEventListener("dragover", (e) => e.preventDefault());
+
+      document.addEventListener("drop", (e) => {
+        e.preventDefault(); // never let the browser navigate to dropped text
+        if (!e.target.closest?.(".buttons-container") || deckNav.isDynamic()) return;
+
+        const id = e.dataTransfer.getData("text/plain");
+        const buttonData = window.buttonData?.[id];
+        const cell = gridManager.getEmptyCell(e.clientX, e.clientY);
+        if (!buttonData || !cell) return;
+
+        generate_button(buttonData, window.folder_name, window.folder_data, cell.column, cell.row, id);
+      });
     </script>
 
 
