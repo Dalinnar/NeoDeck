@@ -25,10 +25,10 @@ function appendHelp(container, input) {
 
 const createInputField = (input) => {
     if (input.TYPE === "sys folder" || input.TYPE === "sys file") {
-        return createSysInputField(input);
+        return makeDependant(createSysInputField(input), input);
     }
     if (input.TYPE == "macro_rec") {
-        return createMacroInput(input);
+        return makeDependant(createMacroInput(input), input);
     }
 
     let [element, type] = input.TYPE.split(" ");
@@ -55,18 +55,22 @@ const createInputField = (input) => {
     const container = document.createElement("div");
     container.classList.add("input-container");
 
-    if (input.dependant_on) {
-        container.style.display = "none";
-        _input.setAttribute("data-dependant", input.dependant_on);
-        container.setAttribute("data-dependant", input.dependant_on);
-    }
-
     container.appendChild(label);
     container.appendChild(_input);
     if (type === "checkbox") container.classList.add("checkbox_row");
     appendHelp(container, input);
-    return container;
+    return makeDependant(container, input);
 };
+
+// A field with `dependant_on` starts hidden, until the select that offers that
+// value (or the checkbox of that name) asks for it.
+function makeDependant(container, input) {
+    if (input.dependant_on) {
+        container.style.display = "none";
+        container.setAttribute("data-dependant", input.dependant_on);
+    }
+    return container;
+}
 
 const createSysInputField = (input) => {
     const container = document.createElement("div");
@@ -330,13 +334,15 @@ const setupSelectInput = (_input, input) => {
             else if (typeof data === 'object' && data !== null) options = { ...(options || {}), ...data };
             else options = data;
             populateSelectOptions(_input, options, false);
+            // its dependant fields can only be decided once it has options
+            if (!input.dependant_on) toggleDependentFields(_input);
         });
     } else {
         populateSelectOptions(_input, options, true);
     }
 
     if (!input.dependant_on) {
-        _input.addEventListener("change", () => toggleDependentFields(_input.value));
+        _input.addEventListener("change", () => toggleDependentFields(_input));
         setTimeout(() => _input.dispatchEvent(new Event("change")), 0);
     }
 };
@@ -371,10 +377,22 @@ const populateSelectOptions = (_input, options, useVerbose = true) => {
     }
 };
 
-const toggleDependentFields = (selectedValue) => {
-    document.querySelectorAll("[data-dependant]").forEach(dep => {
-        const input = dep.querySelector("input, select, textarea");
-        dep.style.display = dep.getAttribute("data-dependant") === selectedValue ? "flex" : "none";
-        if (input) input.disabled = dep.style.display === "none", input.value = "";
+// Shows the fields that depend on this select's value, next to it. Fields that
+// depend on another select, or on a checkbox, are left alone.
+const toggleDependentFields = (select) => {
+    const container = select.closest(".input-container")?.parentElement;
+    if (!container) return;
+    const values = new Set([...select.options].map(option => option.value));
+
+    container.querySelectorAll(":scope > .input-container[data-dependant]").forEach(field => {
+        const value = field.getAttribute("data-dependant");
+        if (!values.has(value)) return;
+
+        const visible = value === select.value;
+        field.style.display = visible ? "flex" : "none";
+        const input = field.querySelector("input, select, textarea");
+        if (!input) return;
+        input.disabled = !visible;
+        if (!visible && input.type !== "checkbox") input.value = "";
     });
 };
