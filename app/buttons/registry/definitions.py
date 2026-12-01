@@ -5,11 +5,13 @@ what the frontend shows and which functions run on this PC, if any.
 import inspect
 import re
 
-from .arguments import parse_arguments
+from .arguments import parse_arguments, parse_format
 from .inputs import Number, Select
 
 _INPUT_NAME = re.compile(r"[A-Za-z0-9_-]+")
 _PLACEHOLDER = re.compile(r"\{([A-Za-z0-9_-]+)\}")
+# two values with nothing but spaces between them can't be told apart
+_UNSEPARATED = re.compile(r"\}\s*\{")
 
 
 class DefinitionError(ValueError):
@@ -19,10 +21,9 @@ class DefinitionError(ValueError):
 class Definition:
     prefix = "/"  # how the command must start
     runs_on_pc = True  # whether it adds functions to the dispatch tables
-    image_base = "/static/img/"
 
     def __init__(self, command, *, category, name, inputs=(), group=None,
-                 image=None, image_size=None):
+                 image=None, image_size=None, format=None):
         self.command = command
         self.category = category
         self.name = name        # its key in the menu and its English label
@@ -30,6 +31,13 @@ class Definition:
         self.inputs = tuple(inputs)
         self.image = image
         self.image_size = image_size
+        # how the values are written after the command, if not "a b c"
+        self.format = format
+
+    @property
+    def command_names(self) -> tuple:
+        """The commands this button can send."""
+        return (self.command,)
 
     # ---- checks
 
@@ -38,9 +46,19 @@ class Definition:
             self._fail(f"the command must start with '{self.prefix}' and have no spaces")
 
         self._check_inputs()
+        if self.format is not None:
+            self._check_format()
+            return
         for field in self.parameters[:-1]:
             if field.free_text:
                 self._fail(f"'{field.name}' may contain spaces, so it must be the last input")
+
+    def _check_format(self):
+        placeholders = _PLACEHOLDER.findall(self.format)
+        if sorted(placeholders) != sorted(field.name for field in self.parameters):
+            self._fail("the format needs each input exactly once")
+        if _UNSEPARATED.search(self.format):
+            self._fail("the format needs punctuation between two values")
 
     def _check_inputs(self):
         for field in self.inputs:
@@ -56,8 +74,8 @@ class Definition:
             choices = {field.show_when for field in variants}
             if None in choices or len(choices) != len(variants):
                 self._fail(f"inputs named '{value.name}' need a different 'show_when' each")
-            if any(field.required or field.free_text != value.free_text for field in variants):
-                self._fail(f"inputs named '{value.name}' must be optional and alike")
+            if any(field.required for field in variants):
+                self._fail(f"inputs named '{value.name}' must be optional")
 
         params = [field.param for field in self.parameters]
         if len(set(params)) != len(params):
@@ -89,12 +107,16 @@ class Definition:
 
     # ---- running
 
-    @staticmethod
-    def _handler(function, inputs):
+    def _parse(self, inputs, text) -> dict:
+        if self.format is None:
+            return parse_arguments(inputs, text)
+        return parse_format(inputs, self.format, text)
+
+    def _handler(self, function, inputs):
         # The dispatcher passes the whole message to handlers that have a
         # parameter called "message".
         def handler(message):
-            return function(**parse_arguments(inputs, message.partition(" ")[2]))
+            return function(**self._parse(inputs, message.partition(" ")[2]))
 
         return handler
 
@@ -113,9 +135,12 @@ class Definition:
         if self.image_size is not None:
             style["image_size"] = self.image_size
 
-        placeholders = [f"{{{field.name}}}" for field in self.parameters]
+        if self.format is None:
+            arguments = [f"{{{field.name}}}" for field in self.parameters]
+        else:
+            arguments = [self.format] if self.format else []
         return {
-            "command": " ".join([self.command, *placeholders]),
+            "command": " ".join([self.command, *arguments]),
             "inputs": [field.serialize(self.command) for field in self.inputs],
             "style": style,
         }
@@ -124,8 +149,11 @@ class Definition:
 class Action(Definition):
     """Runs once per press."""
 
-    def __init__(self, command, **kwargs):
+    def __init__(self, command, *, toggleable=False, **kwargs):
+        """`toggleable` makes the button switch its look on every press, for
+        something whose state can't be read; otherwise use a Toggle."""
         super().__init__(command, **kwargs)
+        self.toggleable = toggleable
         self.function = None
 
     def run(self, function):
@@ -139,16 +167,24 @@ class Action(Definition):
     def commands(self):
         return {self.command: self._handler(self.function, self.parameters)}
 
+    def serialize(self):
+        data = super().serialize()
+        if self.toggleable:
+            data["toggleable"] = True
+        return data
+
 
 class Toggle(Action):
     """An action with an on/off state that the deck keeps showing."""
 
     _LOOK = ("text", "background_color", "text_color", "image")
 
-    def __init__(self, command, *, on_appearance=None, **kwargs):
+    def __init__(self, command, *, on_appearance=None, live=None, **kwargs):
         """`on_appearance` is the look suggested for new buttons while on, with
-        any of: text, background_color, text_color, image."""
-        super().__init__(command, **kwargs)
+        any of: text, background_color, text_color, image. `live` lets the deck
+        ask for the state every second; see Registry."""
+        super().__init__(command, toggleable=True, **kwargs)
+        self.live = live
         self.on_appearance = dict(on_appearance or {})
         self.state_function = None
 
@@ -167,13 +203,9 @@ class Toggle(Action):
         return {self.command: self._handler(self.state_function, self.parameters)}
 
     def serialize(self):
-        data = {**super().serialize(), "toggleable": True}
+        data = super().serialize()
         if self.on_appearance:
-            look = dict(self.on_appearance)
-            # like style.image, a bare file name means one of NeoDeck's images
-            if look.get("image") and "/" not in look["image"]:
-                look["image"] = f"{self.image_base}{look['image']}"
-            data["on_appearance"] = look
+            data["on_appearance"] = dict(self.on_appearance)
         return data
 
 
@@ -183,8 +215,14 @@ class Slider(Definition):
 
     prefix = "!"
 
-    def __init__(self, command, *, min=0, max=100, **kwargs):
+    def __init__(self, command, *, min=0, max=100, live=None, write_only=False, **kwargs):
+        """`live` lets the deck ask for the value every second; see Registry.
+        `write_only` is for a value that can't be read back."""
         super().__init__(command, **kwargs)
+        if self.format is not None:
+            self._fail("sliders don't take a format")
+        self.live = live
+        self.write_only = write_only
         self.min = min
         self.max = max
         self.set_function = None
@@ -205,7 +243,8 @@ class Slider(Definition):
         if any(field.param == self._VALUE.param for field in self.inputs):
             self._fail("'value' is reserved for the slider position")
         self._check_function(self.set_function, (*self.parameters, self._VALUE), "set")
-        self._check_function(self.get_function, self.parameters, "get")
+        if not self.write_only:
+            self._check_function(self.get_function, self.parameters, "get")
 
     def commands(self):
         # The value is always last, so it is read from the end and the input
@@ -219,6 +258,8 @@ class Slider(Definition):
         return {self.command: handler}
 
     def getters(self):
+        if self.write_only:
+            return {}
         return {self.command: self._handler(self.get_function, self.parameters)}
 
     def serialize(self):
@@ -296,6 +337,69 @@ class MonitorSource:
         self._read = read
         self._shared = shared
 
-    def value(self, field, *, name=None, **kwargs):
+    def value(self, field="", *, name=None, **kwargs):
+        """A button showing `read()[field]`, or all of it without a field."""
         return self._add(Monitor(self._track, read=self._read, field=field,
-                                 name=name or field, **self._shared, **kwargs))
+                                 name=name or field or self._track, **self._shared, **kwargs))
+
+
+class Gestures(Definition):
+    """One button that can send a different command per gesture (such as
+    "single_click" or "hold"), each chosen in the dialog from the same list.
+    Add the choices with `.choice`."""
+
+    def __init__(self, *, gestures, **kwargs):
+        super().__init__("", **kwargs)
+        if self.format is not None:
+            self._fail("give each command its own format")
+        self.gestures = list(gestures)
+        self.choices = {}  # label in the list -> Action
+
+    def choice(self, label, command, *, format=""):
+        """Decorator. `format` is what follows the command, such as
+        "[{route}] {value}", using names of this button's inputs."""
+        def declare(function):
+            names = _PLACEHOLDER.findall(format)
+            used = [field for field in self.parameters if field.name in names]
+            action = Action(command, category=self.category, name=label,
+                            inputs=used, format=format)
+            action.run(function)
+            if label in self.choices:
+                self._fail(f"'{label}' is offered twice")
+            self.choices[label] = action
+            self.command = self.command or command
+            return function
+
+        return declare
+
+    @property
+    def command_names(self):
+        return tuple(action.command for action in self.choices.values())
+
+    def _fail(self, reason):
+        raise DefinitionError(f"{self.category} / {self.name}: {reason}")
+
+    def validate(self):
+        if not self.choices or not self.gestures:
+            self._fail("it needs gestures and at least one command")
+        self._check_inputs()
+        names = {field.name for field in self.inputs}
+        for action in self.choices.values():
+            unknown = set(_PLACEHOLDER.findall(action.format)) - names
+            if unknown:
+                self._fail(f"{action.command} uses unknown inputs: {', '.join(sorted(unknown))}")
+            action.validate()
+
+    def commands(self):
+        result = {}
+        for action in self.choices.values():
+            result.update(action.commands())
+        return result
+
+    def serialize(self):
+        data = super().serialize()
+        del data["command"]
+        data["commands"] = {label: action.serialize()["command"]
+                            for label, action in self.choices.items()}
+        data["actions"] = self.gestures
+        return data

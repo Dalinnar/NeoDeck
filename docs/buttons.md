@@ -1,5 +1,10 @@
 # Buttons.md — NeoDeck Button & UI System
 
+!!! tip
+    New plugins should declare buttons in Python: see
+    [Buttons in Python](python-buttons.md). This page describes the underlying
+    format, which `buttons.json` still uses.
+
 ## Overview
 
 This file defines NeoDeck's UI button system.

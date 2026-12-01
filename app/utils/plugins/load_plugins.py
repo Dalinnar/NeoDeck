@@ -150,6 +150,34 @@ def _process_buttons_json(root, filename, plugin_name, buttons):
         log.warning(f"Error loading buttons.json: {e}")
 
 
+def _add_catalogue(catalogue, added):
+    """Put menu entries into the catalogue, keeping what its categories have."""
+    for category, entries in added.items():
+        target = catalogue.setdefault(category, {})
+        for name, entry in entries.items():
+            if entry.get("TYPE") == "multiple" and target.get(name, {}).get("TYPE") == "multiple":
+                target[name]["commands"].update(entry["commands"])
+            else:
+                target[name] = entry
+
+
+def _install_registry(plugin_id, registry, buttons, button_texts):
+    """Register the buttons a plugin declared in Python (`plugin.buttons`)."""
+    try:
+        registry.install(base_commands, base_getters, live_getters, base_monitors)
+    except Exception as e:
+        log.error(f"Could not register the buttons of plugin {plugin_id}: {e}")
+        return
+
+    def asset_url(image):
+        return f"/temp/{plugin_id}__{image.replace('/', '__')}"
+
+    _add_catalogue(buttons, registry.serialize(asset_url))
+    # a name to show where the plugin's language files have none
+    button_texts.update(
+        (key, text) for key, text in registry.translations().items() if key.endswith("__btn_name"))
+
+
 def _load_plugin_content(app, temp_root, plugin_name, buttons, plugins_translation_keywords):
     for root, dirs, files in os.walk(temp_root):
         if root.endswith(".disabled"):
@@ -280,6 +308,7 @@ def show_plugin_upload_progress(total_plugins):
 def load_plugins(app):
     """Load plugins from the plugins directory with progress tracking."""
     app.plugins = {"installed": {}}
+    app.button_texts = {}
 
     settings = get_settings()
     use_root_plugins = settings.get("neodeck", {}).get("use_root_plugins", False)
@@ -346,6 +375,8 @@ def load_plugins(app):
             stable_id = getattr(plugin, "neodeck_plugin_id", name)
             if hasattr(plugin, "settings"):
                 register_plugin_settings(stable_id, plugin.settings)
+            if getattr(plugin, "buttons", None) is not None:
+                _install_registry(stable_id, plugin.buttons, buttons, app.button_texts)
             if hasattr(plugin, "command_map"):
                 base_commands.update({k: v for k, v in plugin.command_map.items() if k not in base_commands})
             if hasattr(plugin, "monitors"):

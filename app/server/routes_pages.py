@@ -58,7 +58,8 @@ def home():
     context["deck_folder"] = pages[first_key]
     context["folder_name"] = str(first_key)
     # texts from the button definitions, overridden by the .lang files
-    context["text"] = {**core.translations(), **text()}
+    plugin_texts = getattr(current_app, "button_texts", {})
+    context["text"] = {**core.translations(), **plugin_texts, **text()}
     context["commands"] = current_app.commands
 
     return render_template("index_new.jinja", context=context)

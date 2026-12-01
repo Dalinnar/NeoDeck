@@ -11,16 +11,30 @@ def _clean(text: str) -> str:
     return text.replace("{", "").replace("}", "").lower()
 
 
-def serialize(definitions) -> dict:
+def serialize(definitions, asset_url=None) -> dict:
     catalogue = {}
     for definition in definitions:
+        button = definition.serialize()
+        _resolve_images(button, asset_url)
         category = catalogue.setdefault(definition.category, {})
         if definition.group:
             group = category.setdefault(definition.group, {"TYPE": "multiple", "commands": {}})
-            group["commands"][definition.name] = definition.serialize()
+            group["commands"][definition.name] = button
         else:
-            category[definition.name] = definition.serialize()
+            category[definition.name] = button
     return catalogue
+
+
+def _resolve_images(button, asset_url):
+    """Replace bare image names; paths starting with "/" are left alone."""
+    style, on = button["style"], button.get("on_appearance", {})
+    if asset_url:
+        for look in (style, on):
+            if look.get("image") and not look["image"].startswith("/"):
+                look["image"] = asset_url(look["image"])
+    # style.image of NeoDeck's own buttons is completed by the browser
+    elif on.get("image") and "/" not in on["image"]:
+        on["image"] = f"/static/img/{on['image']}"
 
 
 def translations(definitions) -> dict:

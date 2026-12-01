@@ -15,13 +15,16 @@ class Input:
     name        placeholder used in the command; hyphens become "_" in Python
     label       English label, used when no translation exists
     required    the command fails without a value
-    show_when   only shown while a select has this value
+    show_when   only shown while a select has this value (or a checkbox of
+                that name is ticked)
+    shared      asked once for a whole gestures button, not once per gesture
     """
     name: str
     label: str | None = field(default=None, kw_only=True)
     required: bool = field(default=False, kw_only=True)
     show_when: str | None = field(default=None, kw_only=True)
     placeholder: str | None = field(default=None, kw_only=True)
+    shared: bool = field(default=False, kw_only=True)
 
     TYPE = "input text"
     # Whether a value may contain spaces, which only the last input may do.
@@ -33,6 +36,10 @@ class Input:
 
     def serialize(self, command: str) -> dict:
         data = {"TYPE": self.TYPE, "name": self.name}
+        if self.label:
+            data["label"] = self.label
+        if self.shared:
+            data["shared"] = True
         if self.required:
             data["required"] = True
         if self.show_when:
@@ -50,6 +57,12 @@ class Input:
 
 class Text(Input):
     pass
+
+
+class Word(Input):
+    """A text field whose value has no spaces, such as an id, so that other
+    inputs may follow it."""
+    free_text = False
 
 
 class TextArea(Input):

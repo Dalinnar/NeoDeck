@@ -45,6 +45,7 @@ nav:
       - Inputs: inputs.md
       - Commands: commands.md
       - Buttons: buttons.md
+      - Buttons in Python: python-buttons.md
       - Routes: routes.md
       - Assets: assets.md
       - Languages: languages.md

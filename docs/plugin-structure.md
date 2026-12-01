@@ -15,7 +15,7 @@ my_plugin/
 ├── functions.py
 ├── routes.py
 ├── requirements.txt
-├── buttons.json
+├── catalogue.py      # buttons (or buttons.json)
 │
 ├── assets/
 │   ├── icon.jpg

@@ -33,30 +33,46 @@ Buttons that run nothing on this PC when pressed:
                              group="Memory")
     memory.value("used_gb")   # one button per figure read_memory() returns
 
+One button offering a command per gesture:
+
+    counter = buttons.gestures(category="Counter", name="Counter",
+                               gestures=["single_click", "hold"],
+                               inputs=[Number("value"), SystemFile("route", shared=True)])
+
+    @counter.choice("add", "/counter_add", format="[{route}] {value}")
+    def add(route, value=1): ...
+
 A toggle may also suggest how new buttons look while on, for example
-on_appearance={"image": "mic-mute.svg", "background_color": "#da373c"}.
+on_appearance={"image": "mic-mute.svg", "background_color": "#da373c"}. For
+something that can't report its state, use action(..., toggleable=True).
+
+The deck asks toggles and sliders for their state every second only if they are
+"live" (`Registry(name, live=True)`, or `live=True` on one of them), so only
+make them live if reading is cheap. Plugins set `plugin.buttons = buttons`.
 
 `install()` checks every definition and adds its functions to the dispatch
 tables; `serialize()` describes the buttons to the frontend.
 """
 from . import serializer
-from .definitions import (Action, DefinitionError, Frontend, Monitor,
+from .definitions import (Action, DefinitionError, Frontend, Gestures, Monitor,
                           MonitorSource, Slider, Toggle)
 from .inputs import (Checkbox, Input, Macro, Number, Select, SystemFile,
-                     SystemFolder, Text, TextArea, UploadFile, Url)
+                     SystemFolder, Text, TextArea, UploadFile, Url, Word)
 
 __all__ = [
     "Registry", "DefinitionError", "find_options",
     "Input", "Text", "TextArea", "Url", "Number", "Checkbox", "UploadFile",
-    "SystemFile", "SystemFolder", "Select", "Macro",
+    "SystemFile", "SystemFolder", "Select", "Macro", "Word",
 ]
 
 _installed = {}  # command -> definition, across all installed registries
 
 
 class Registry:
-    def __init__(self, name: str):
+    def __init__(self, name: str, *, live: bool = False):
+        """`live` is the default for the toggles and sliders declared here."""
         self.name = name
+        self.live = live
         self.definitions = []
 
     def _add(self, definition):
@@ -80,6 +96,10 @@ class Registry:
         """A button handled by the browser; no function needed."""
         return self._add(Frontend(command, **kwargs))
 
+    def gestures(self, **kwargs) -> Gestures:
+        """Returns a definition whose commands are added with `.choice`."""
+        return self._add(Gestures(**kwargs))
+
     def monitor(self, track, read, **shared) -> MonitorSource:
         """Returns a source; call `.value(field)` for each button showing a
         figure of `read()`. `shared` arguments apply to all of them."""
@@ -93,11 +113,13 @@ class Registry:
             if isinstance(definition, Monitor):
                 if readers.setdefault(definition.track, definition.read) is not definition.read:
                     raise DefinitionError(f"the monitor '{definition.track}' is read in two ways")
-            elif definition.command in commands:
-                raise DefinitionError(f"{definition.command}: declared twice")
+            else:
+                for command in definition.command_names:
+                    if command in commands:
+                        raise DefinitionError(f"{command}: declared twice")
+                    commands.add(command)
             if place in places:
                 raise DefinitionError(f"{definition.command}: another button is called {place}")
-            commands.add(definition.command)
             places.add(place)
 
     def install(self, command_map: dict, getter_map: dict, live_getters: set,
@@ -110,26 +132,30 @@ class Registry:
                 if monitors_map is None or definition.track in monitors_map:
                     raise DefinitionError(f"the monitor '{definition.track}' can't be registered")
                 continue
-            taken = definition.command in _installed or (
-                definition.runs_on_pc
-                and (definition.command in command_map or definition.command in getter_map))
-            if taken:
-                raise DefinitionError(f"{definition.command}: the command already exists")
+            for command in definition.command_names:
+                taken = command in _installed or (
+                    definition.runs_on_pc and (command in command_map or command in getter_map))
+                if taken:
+                    raise DefinitionError(f"{command}: the command already exists")
 
         for definition in self.definitions:
             if isinstance(definition, Monitor):
                 monitors_map[definition.track] = definition.read
                 continue
-            _installed[definition.command] = definition
+            _installed.update(dict.fromkeys(definition.command_names, definition))
             if not definition.runs_on_pc:
                 continue
             command_map.update(definition.commands())
             getters = definition.getters()
             getter_map.update(getters)
-            live_getters.update(getters)
+            live = getattr(definition, "live", None)
+            if self.live if live is None else live:
+                live_getters.update(getters)
 
-    def serialize(self) -> dict:
-        return serializer.serialize(self.definitions)
+    def serialize(self, asset_url=None) -> dict:
+        """The menu entries. A bare image name is one of NeoDeck's images,
+        unless `asset_url` is given to turn the names into addresses."""
+        return serializer.serialize(self.definitions, asset_url)
 
     def translations(self) -> dict:
         return serializer.translations(self.definitions)
