@@ -117,9 +117,13 @@ command_map ={
         "/browse":                  lambda message: webbrowser.open(message.replace("/browse", "").strip()),
 
         #("/playsound", "/playlocalsound"):                      lambda message : soundboard.playsound(*soundboard.get_params(message)),
-        ("/kill", "/taskill", "/taskkill", "/forceclose"):      lambda message: actions.killtask(message),
-        ("/appvolume +", "/appvolume -", "/appvolume set"):     lambda message: actions.adjust_app_volume(message),
-        ("/copy","/paste"):                                     lambda message: actions.clipboard_action(message),
+        "/kill":                    lambda message: actions.killtask(message),
+        "/taskill":                 lambda message: actions.killtask(message),
+        "/taskkill":                lambda message: actions.killtask(message),
+        "/forceclose":              lambda message: actions.killtask(message),
+        "/appvolume":               lambda message: actions.adjust_app_volume(message),
+        "/copy":                    lambda message: actions.clipboard_action(message),
+        "/paste":                   lambda message: actions.clipboard_action(message),
 
         "/screensaver": lambda message: (
             subprocess.Popen("%windir%\system32\scrnsave.scr /s", shell=True) if message.endswith(("on", "/screensaver", "start")) else

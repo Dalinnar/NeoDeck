@@ -37,21 +37,20 @@ def restart_explorer():
 
 
 def killtask(message):
-    window_name = message.split(maxsplit=1)[-1]
-    hwnd = window.get_by_name(window_name)
+    """'/forceclose <process name or full path to the .exe>'"""
+    parts = message.split(maxsplit=1)
+    target = parts[1].strip().strip('"') if len(parts) > 1 else ""
+    image_name = os.path.basename(target)  # taskkill /im rejects full paths
+    if not image_name:
+        log.warning(f"No process given to kill: '{message}'")
+        return
 
-    if hwnd:
-        log.debug(f"Window '{window_name}' found with handle: {hwnd}")
-        try:
-            window.close(hwnd)
-            return
-        except:
-            pass  # Si falla, continúa con el método alternativo
-
-    log.debug(f"Window '{window_name}' not found, trying taskkill")
-    if "." not in window_name:
-        window_name += ".exe"    
-    subprocess.Popen(f"taskkill /f /im {window_name}", shell=True)
+    if "." not in image_name:
+        image_name += ".exe"
+    subprocess.Popen(
+        ["taskkill", "/f", "/im", image_name],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
 
 def restarttask(message):
         exe = message.replace("/restart", "")
@@ -61,55 +60,65 @@ def restarttask(message):
             subprocess.Popen(f"start {exe}", shell=True)
 
 def adjust_app_volume(message):
+    """'/appvolume set 50 app.exe', '/appvolume +10 app.exe' or '-10'."""
+    parts = message.replace("/appvolume ", "").replace("set ", "set").split(maxsplit=1)
+    if len(parts) != 2:
+        log.warning(f"Invalid /appvolume command: '{message}'")
+        return
+
     comtypes.CoInitialize()
-    command = message.replace("/appvolume ", "").replace("set ", "set").split()
-    sessions = AudioUtilities.GetAllSessions()
-    for session in sessions:
+    try:
+        _change_app_volume(parts[0], parts[1].strip())
+    finally:
+        comtypes.CoUninitialize()
+
+
+def _change_app_volume(change, app_name):
+    for session in AudioUtilities.GetAllSessions():
+        if not session.Process or session.Process.name().lower() != app_name.lower():
+            continue
+
         volume = session._ctl.QueryInterface(ISimpleAudioVolume)
-        if session.Process and session.Process.name().lower() == command[1].lower():
-            log.debug("Current volume: %s" % volume.GetMasterVolume())
-            old_volume = volume.GetMasterVolume()
-            old_volume_percent = round(old_volume * 100)
+        old_percent = round(volume.GetMasterVolume() * 100)
 
-            if command[0].startswith("set"):
-                target_volume = int(command[0].replace("set", ""))
-                if target_volume > 100:
-                    target_volume = 100
-                if target_volume < 0:
-                    target_volume = 0
-            elif command[0].startswith("+"):
-                if command[0].replace("+", "") == "":
-                    target_volume = old_volume_percent + 1
-                else:
-                    target_volume = old_volume_percent + int(
-                        command[0].replace("+", "")
-                    )
-            elif command[0].startswith("-"):
-                if command[0].replace("-", "") == "":
-                    target_volume = old_volume_percent - 1
-                else:
-                    target_volume = old_volume_percent - int(
-                        command[0].replace("-", "")
-                    )
-            target_volume_float = target_volume / 100.0
+        if change.startswith("set"):
+            target = int(change[len("set"):])
+        elif change.startswith(("+", "-")):
+            step = int(change[1:] or 1)
+            target = old_percent + (step if change[0] == "+" else -step)
+        else:
+            log.warning(f"Invalid /appvolume change: '{change}'")
+            return
 
-            volume.SetMasterVolume(target_volume_float, None)
-            log.debug("New volume: %s" % volume.GetMasterVolume())
-
-    comtypes.CoUninitialize()
+        target = max(0, min(100, target))
+        volume.SetMasterVolume(target / 100.0, None)
+        log.debug(f"Volume of {app_name}: {old_percent} -> {target}")
 
 
 def clipboard_action(message):
-    if message.startswith("/copy") or message.startswith("/paste"):
-        action = message.split(" ")[0][1:]  
-        msg = message[len(f"/{action}"):].strip()        
-        if not msg:
-            pyautogui.hotkey("ctrl", "c" if action == "copy" else "v")  
-        else:
-            if msg.startswith(f"/{action}"):
-                msg = msg[len(f"/{action}"):]  
-            pyperclip.copy(msg)  
-            pyautogui.hotkey("ctrl", "c" if action == "copy" else "v")
+    """'/copy <mode> <text>' and '/paste <mode> <text>', as built from
+    commands.json. A command without a mode treats everything as the text."""
+    action, _, rest = message.partition(" ")
+    rest = rest.strip()
+    mode, _, text = rest.partition(" ")
+    shortcut = "c" if action == "/copy" else "v"
+
+    # In simple mode the text input is disabled, so a literal "{text}" may
+    # follow the mode; it is ignored.
+    if not mode or mode in ("simple_copy", "simple_paste"):
+        pyautogui.hotkey("ctrl", shortcut)
+        return
+
+    if mode not in ("copy_text_to_clipboard", "paste_text_to_clipboard"):
+        text = rest
+    if not text:
+        log.warning(f"No text given for {action}")
+        return
+
+    pyperclip.copy(text)
+    # Pressing Ctrl+C here would overwrite the text with the current selection.
+    if action == "/paste":
+        pyautogui.hotkey("ctrl", "v")
 
 
 def bring_window_to_foreground(message):
