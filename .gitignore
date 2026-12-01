@@ -42,3 +42,7 @@ macros/
 
 # plugin login tokens and data
 plugin_data/
+
+# paired devices
+.config/devices.json
+.config/devices.json.tmp

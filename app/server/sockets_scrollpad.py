@@ -10,8 +10,10 @@ touch pages, plugins, or settings at all.
 import time
 
 import pyautogui
-from flask import request
+from flask import current_app, request
 from pynput.mouse import Button, Controller
+
+from . import security
 
 mouse = Controller()
 
@@ -43,8 +45,15 @@ def register_scrollpad_sockets(socketio):
     """Attach the scrollpad + connect/disconnect handlers to `socketio`.
     Called once from create_app()."""
 
+    def allowed():
+        # sockets don't go through Flask's request hooks, so check here
+        local_ip = current_app.config["LOCAL_IP"]
+        return security.refusal(local_ip, True) is None and security.is_authorized()
+
     @socketio.on("connect")
     def handle_connect():
+        if not allowed():
+            return False
         print(f"Client connected! SID: {request.sid}")
 
     @socketio.on("disconnect")
@@ -53,6 +62,8 @@ def register_scrollpad_sockets(socketio):
 
     @socketio.on("scrollpad_move")
     def handle_scrollpad_move(data):
+        if not security.is_authorized():  # the device may have been removed
+            return
         try:
             scrollpad_id = data.get("id", "unknown")
             payload = data.get("payload", {})

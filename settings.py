@@ -69,6 +69,7 @@ _CORE_SCHEMA: dict = {
     "neodeck": {
         "server":           {"type": "text",    "default": "flask"},
         "plugins_repo":     {"type": "text",    "default": "Dalinnar/NeoDeck-plugins"},
+        "allow_other_plugin_sources": {"type": "boolean", "default": False},
         "update_repo":      {"type": "text",    "default": "Dalinnar/NeoDeck"},
         "ip":               {"type": "text",    "default": "0.0.0.0"},
         "port":             {"type": "number",  "default": 59997},
@@ -81,6 +82,8 @@ _CORE_SCHEMA: dict = {
         "data_transfer_method": {"type": "text", "default": "http"},
         "allowed_networks":     {"type": "multiselect", "default": []},
         "netmask":              {"type": "text", "default": "16"},
+        "require_pairing":      {"type": "boolean", "default": True},
+        "paired_devices":       {"type": "pairing"},
         "auto_updates":     {"type": "boolean", "default": True},
         "open_settings_in_integrated_browser": {"type": "boolean", "default": False},
 

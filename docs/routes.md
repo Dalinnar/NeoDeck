@@ -249,6 +249,18 @@ This is commonly used for:
 
 # Security Considerations
 
+NeoDeck checks every request before your route runs:
+
+* it must come from this PC or from a paired device in an allowed network;
+* anything other than `GET` must not come from another website, so a form or
+  script on a different page can't call it;
+* NeoDeck must be opened by the PC's IP address or name.
+
+Your routes need nothing extra for this. Because `GET` requests are not checked
+for their origin, **never let a `GET` route change anything**: use `POST`.
+A device that isn't paired receives status `401`.
+
+
 Routes execute inside the NeoDeck server.
 
 Avoid:

@@ -35,6 +35,7 @@ from .extensions import socketio
 from .routes_deck import deck_bp
 from .routes_files import files_bp
 from .routes_misc import misc_bp
+from .routes_pairing import pairing_bp
 from .routes_pages import pages_bp
 from .routes_plugins import plugins_bp
 from .routes_settings import settings_bp
@@ -86,7 +87,8 @@ def create_app():
     from app.utils.settings.audio_devices import get_audio_devices
     app.jinja_env.globals.update(get_audio_devices=get_audio_devices, mdebug=log.debug)
 
-    socketio.init_app(app, cors_allowed_origins="*", async_mode="threading")
+    # no cors_allowed_origins: sockets only from NeoDeck's own pages
+    socketio.init_app(app, async_mode="threading")
 
     register_security_hooks(app, local_ip)
     register_scrollpad_sockets(socketio)
@@ -97,6 +99,7 @@ def create_app():
     app.register_blueprint(settings_bp)
     app.register_blueprint(misc_bp)
     app.register_blueprint(deck_bp)
+    app.register_blueprint(pairing_bp)
 
     neodeck_settings = get_settings("neodeck")
     if neodeck_settings.get("automatic_firewall_bypass") and not check_firewall_permission():

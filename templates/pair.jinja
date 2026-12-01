@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeoDeck</title>
+  <link rel="icon" href="/static/icons/icon.ico">
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+           box-sizing: border-box; background: #1e1f22; color: #dcddde; font-family: system-ui, sans-serif; }
+    form { width: 100%; max-width: 320px; text-align: center; }
+    input { width: 100%; box-sizing: border-box; margin: 16px 0; padding: 12px; font-size: 2rem;
+            letter-spacing: .4rem; text-align: center; border-radius: 8px; border: 1px solid #4e5058;
+            background: #2b2d31; color: inherit; }
+    button { width: 100%; padding: 12px; font-size: 1rem; border: 0; border-radius: 8px;
+             background: #5865f2; color: white; cursor: pointer; }
+    p { line-height: 1.5; }
+    #error { color: #f38688; min-height: 1.5em; }
+  </style>
+</head>
+
+<body>
+  <form id="pair">
+    <h1>{{ text.get("PAIR_TITLE", "Pair this device") }}</h1>
+    <p>{{ text.get("PAIR_HELP", "On your PC, click the NeoDeck icon next to the clock to see the PIN.") }}</p>
+    <input id="pin" name="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+           pattern="[0-9]{6}" required autofocus aria-label="PIN">
+    <button type="submit">{{ text.get("PAIR_BUTTON", "Pair") }}</button>
+    <p id="error" role="alert"></p>
+  </form>
+
+  <script>
+    const form = document.getElementById("pair");
+    const input = document.getElementById("pin");
+    const error = document.getElementById("error");
+    const wrong = {{ text.get("PAIR_WRONG", "That PIN doesn't work. Show a new one on your PC.") | tojson }};
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.textContent = "";
+      const response = await fetch("/pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: input.value }),
+      }).catch(() => null);
+      if (response?.ok) return location.replace("/");
+      error.textContent = wrong;
+      input.select();
+    });
+
+    // the QR code carries the PIN, so scanning it is enough
+    const scanned = new URLSearchParams(location.search).get("pin");
+    if (scanned) {
+      history.replaceState(null, "", "/pair");
+      input.value = scanned;
+      form.requestSubmit();
+    }
+  </script>
+</body>
+
+</html>

@@ -9,16 +9,22 @@ from PIL import Image, ImageTk
 
 from app.utils.get_local_ip import get_local_ip
 from app.utils.languages import text
-from settings import get_port
+from settings import get_port, get_settings
 
 from .tk_root import get_tk_root
 
 _window = None
 
 
-def generate_qr_code(dark_theme=False):
-    url = f"http://{get_local_ip()}:{get_port()}/"
+def deck_url():
+    return f"http://{get_local_ip()}:{get_port()}/"
 
+
+def pairing_url(pin):
+    return f"{deck_url()}pair?pin={pin}"
+
+
+def generate_qr_code(url, dark_theme=False):
     qr = qrcode.QRCode(
         version=1,
         error_correction=qrcode.constants.ERROR_CORRECT_L,
@@ -43,16 +49,18 @@ def generate_qr_code(dark_theme=False):
 def show_qrcode():
     global _window
 
+    from app.server import pairing
+
     def _show():
         global _window
 
+        # rebuilt each time: its PIN may have been used or have expired
         if _window is not None:
             try:
-                _window.lift()
-                _window.focus_force()
-                return
+                _window.destroy()
             except Exception:
-                _window = None
+                pass
+            _window = None
 
         tk_root = get_tk_root()
         window = tk.Toplevel(tk_root)
@@ -61,12 +69,17 @@ def show_qrcode():
         window.title(text("qr_code"))
         window.iconbitmap("static/icons/icon.ico")
 
-        url = f"http://{get_local_ip()}:{get_port()}/"
-        img = ImageTk.PhotoImage(generate_qr_code())
+        url = deck_url()
+        pin = pairing.open_pairing()[0] if get_settings("neodeck", "require_pairing") else None
+        img = ImageTk.PhotoImage(generate_qr_code(pairing_url(pin) if pin else url))
 
         qr_label = tk.Label(window, image=img)
         qr_label.image = img
         qr_label.pack(pady=5)
+
+        if pin:
+            tk.Label(window, text=text("PAIR_PIN"), font=("Helvetica", 11)).pack()
+            tk.Label(window, text=f"{pin[:3]} {pin[3:]}", font=("Consolas", 24, "bold")).pack(pady=(0, 5))
 
         url_var = tk.StringVar(value=url)
 

@@ -3,8 +3,12 @@ from urllib import parse
 
 from flask import Blueprint, current_app, jsonify, render_template, request
 
+from app.utils.languages import text
 from app.utils.logger import log
+from app.utils.plugins.install_guard import ask_on_pc, source_allowed
 from app.utils.plugins.load_plugins import uninstall_plugin, update_plugin
+
+from .security import is_this_pc
 
 plugins_bp = Blueprint("plugins", __name__)
 
@@ -31,26 +35,32 @@ def plugin_solo(plugin_name):
     return render_template("plugin_solo.jinja", context=context)
 
 
-@plugins_bp.route("/download_mod", methods=["GET", "POST"])
+@plugins_bp.route("/download_mod", methods=["POST"])
 def download_mod():
-    """Download and install/update a plugin from a .deck file URL."""
-    link = request.args.get("link")
+    """Download and install/update a plugin from a .deck file URL, after it is
+    confirmed on this PC."""
+    link = (request.get_json(silent=True) or {}).get("link")
 
-    if not link:
-        return jsonify({"error": "No link provided"}), 400
+    if not link or not isinstance(link, str):
+        return jsonify({"status": "error", "message": "No link provided"}), 400
 
-    try:
-        decoded_link = _fully_decode_url(link)
-    except Exception as e:
-        return jsonify({"error": f"Invalid link format: {str(e)}"}), 400
-
+    decoded_link = _fully_decode_url(link)
     log.info(f"Received download request for: {decoded_link}")
 
-    if not isinstance(decoded_link, str) or not decoded_link.startswith(("http://", "https://")):
-        return jsonify({"error": "Invalid URL format"}), 400
-
     if not decoded_link.endswith(".deck"):
-        return jsonify({"error": "URL must point to a .deck file"}), 400
+        return jsonify({"status": "error", "message": "URL must point to a .deck file"}), 400
+
+    if not source_allowed(decoded_link):
+        log.warning(f"Refused a plugin from a source that isn't allowed: {decoded_link}")
+        return jsonify({"status": "error", "message": text("INSTALL_BAD_SOURCE")}), 403
+
+    requested_by = text("INSTALL_THIS_PC") if is_this_pc() else request.remote_addr
+    answer = ask_on_pc(decoded_link, requested_by)
+    if answer is None:
+        return jsonify({"status": "error", "message": text("INSTALL_BUSY")}), 409
+    if not answer:
+        log.info("The installation was declined on the PC")
+        return jsonify({"status": "error", "message": text("INSTALL_DECLINED")}), 403
 
     result = update_plugin(decoded_link)
     log.info(f"update_plugin result: {result}")

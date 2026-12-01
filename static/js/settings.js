@@ -65,6 +65,10 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
     const setting_type = descriptor.type;
 
     // Handle special display-only types
+    if (setting_type === 'pairing') {
+        return [createPairingPanel(), null];
+    }
+
     if (setting_type === 'link') {
         const link = document.createElement('a');
         link.classList.add('setting-text');
@@ -465,11 +469,84 @@ function saveSettings() {
                 location.reload();
             } else {
                 console.error('Error saving settings');
+                if (result.message) alert(result.message);
             }
         })
         .catch(error => {
             console.error('Error saving settings:', error);
         });
+}
+
+// Paired devices: shows a PIN for a new one and removes old ones. The server
+// only allows this on the PC.
+function createPairingPanel() {
+    const panel = document.createElement('div');
+    panel.classList.add('pairing-panel');
+
+    const element = (tag, text = '', className = '') => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    };
+
+    const title = element('h3', getTranslation('PAIRED_DEVICES'));
+    const list = element('ul', '', 'paired-list');
+    const code = element('div', '', 'pairing-code');
+    const add = element('button', getTranslation('PAIR_NEW'), 'action-button');
+    add.type = 'button';
+    let shown = null;
+
+    const refresh = async () => {
+        const response = await fetch('/pairing/devices');
+        if (!response.ok) {
+            panel.replaceChildren(title, element('p', getTranslation('PAIRING_PC_ONLY')));
+            return clearInterval(shown);
+        }
+        const { devices } = await response.json();
+        list.replaceChildren(...devices.map(device => {
+            const item = element('li');
+            const date = new Date(device.seen * 1000).toLocaleDateString();
+            const remove = element('button', getTranslation('PAIR_REMOVE'), 'action-button');
+            remove.type = 'button';
+            remove.onclick = async () => {
+                if (!confirm(getTranslation('PAIR_REMOVE_CONFIRM'))) return;
+                await fetch(`/pairing/devices/${device.id}`, { method: 'DELETE' });
+                refresh();
+            };
+            item.append(element('span', `${device.name} · ${date}`), remove);
+            return item;
+        }));
+        if (!devices.length) list.append(element('li', getTranslation('PAIR_NONE')));
+        return devices.length;
+    };
+
+    add.onclick = async () => {
+        const response = await fetch('/pairing/pin', { method: 'POST' });
+        if (!response.ok) return;
+        const data = await response.json();
+        const picture = element('img');
+        picture.src = data.qr;
+        picture.alt = data.url;
+        code.replaceChildren(picture, element('strong', `${data.pin.slice(0, 3)} ${data.pin.slice(3)}`),
+            element('small', data.url));
+
+        // hide the code once a device has used it, or it has expired
+        const before = await refresh();
+        const until = Date.now() + data.seconds * 1000;
+        clearInterval(shown);
+        shown = setInterval(async () => {
+            const now = await refresh();
+            if (now > before || Date.now() > until || !code.isConnected) {
+                clearInterval(shown);
+                code.replaceChildren();
+            }
+        }, 2000);
+    };
+
+    panel.append(title, list, add, code);
+    refresh();
+    return panel;
 }
 
 async function fetchStatus(endpoint, dot, msg) {

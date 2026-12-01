@@ -54,6 +54,8 @@ const liveState = {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ commands: [...new Set(commands)] }),
         });
+        // this device was removed from the paired ones
+        if (response.status === 401) return window.location.assign("/pair");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const { states, app_page } = await response.json();
 
