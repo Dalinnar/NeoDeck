@@ -1,337 +1,137 @@
 # Inputs
 
-NeoDeck uses a dynamic input system for buttons, settings, dialogs, and plugin configuration.
+Inputs are the fields the button dialog asks the user to fill. Their values reach
+your function as arguments.
 
-Inputs are created from plain JSON objects using the internal `input_factory.js`.
+```python
+from app.buttons.registry import Checkbox, Number, Registry, Select, Text
 
-This allows plugins to generate forms dynamically without manually writing HTML.
+buttons = Registry("my_plugin")
 
-* * *
 
-# Basic Structure
-
-Every input is described using a JSON object.
-
-Example:
-
-```JSON
-{
-    "TYPE": "input text",
-    "name": "username",
-    "label": "Username",
-    "required": true
-}
+@buttons.action(
+    "/my_plugin_say", category="my_plugin", name="Say",
+    inputs=[
+        Select("voice", options=["low", "high"]),
+        Number("times", required=True),
+        Checkbox("loud"),
+        Text("sentence", label="Sentence", placeholder="Hello"),
+    ])
+def say(times, voice="low", loud=False, sentence=""):
+    ...
 ```
 
-* * *
+---
 
-# Input Properties
+## Types
 
-| Property | Description |
-| --- | --- |
-| `TYPE` | Defines the input type |
-| `name` | Internal input name |
-| `label` | Translation label |
-| `id` | Optional DOM id |
-| `required` | Makes the field required |
-| `attributes` | Extra HTML attributes |
-| `dependant_on` | Makes the input conditionally visible |
-| `options` | Static select options |
-| `options_url` | Dynamic select endpoint |
+| Input | Dialog field | Your function receives | May contain spaces |
+|---|---|---|---|
+| `Text` | one line | text | yes |
+| `TextArea` | several lines | text | yes |
+| `Url` | web address | text | yes |
+| `Word` | one line | text without spaces, such as an id | no |
+| `Number` | number | `int` or `float` | no |
+| `Checkbox` | checkbox | `True` or `False` | no |
+| `Select` | dropdown | the chosen value | only loaded options |
+| `UploadFile` | file from the device | its path on the PC | yes |
+| `SystemFile` | file picker on the PC | path | yes |
+| `SystemFolder` | folder picker on the PC | path | yes |
+| `Macro` | keyboard recorder | the recording, as text | yes |
 
-* * *
+Values that may contain spaces have to come [last in the command](commands.md#how-values-are-written),
+unless the button has a `format`.
 
-# Standard Inputs
+---
 
-## Text Input
+## Options every input takes
 
-```JSON
-{
-    "TYPE": "input text",
-    "name": "message"
-}
+The first argument is the name, used in the command and as the parameter name
+(`-` becomes `_`).
+
+| Argument | Meaning |
+|---|---|
+| `label` | Text above the field |
+| `required` | The dialog and the command need a value |
+| `placeholder` | Hint inside an empty field |
+| `show_when` | Show only for a dropdown value, or while a checkbox is ticked |
+| `shared` | In [gestures buttons](buttons.md#gestures), ask once for the whole button |
+
+`UploadFile` and `SystemFile` also take `file_type`, such as `".py"`.
+
+---
+
+## Dropdowns
+
+```python
+Select("quality", options=["low", "high"])                  # values
+Select("mute", options={"true": "Mute", "false": "Unmute"}) # value: text
+Select("device", options=list_devices)   # a function, called when the dialog opens
+Select("scene", url="/my_plugin/scenes") # a route of yours
 ```
 
-Generates:
+A function or route returns a list, or a `{value: text}` dictionary. A command
+with a value that isn't in a fixed list is refused; loaded options aren't checked.
 
-```HTML
-<input type="text">
-```
+`labels={"low": "Low quality"}` gives English texts for a list's values.
 
-* * *
+---
 
-## Number Input
+## Fields that depend on another
 
-```JSON
-{
-    "TYPE": "input number",
-    "name": "volume"
-}
-```
-
-* * *
-
-## Checkbox
-
-```JSON
-{
-    "TYPE": "input checkbox",
-    "name": "enabled"
-}
-```
-
-Checkboxes automatically change layout direction.
-
-* * *
-
-## Textarea
-
-```JSON
-{
-    "TYPE": "textarea",
-    "name": "content"
-}
-```
-
-* * *
-
-# Select Inputs
-
-## Static Select
-
-```JSON
-{
-    "TYPE": "select",
-    "name": "quality",
-    "options": [
-        "low",
-        "medium",
-        "high"
-    ]
-}
-```
-
-* * *
-
-## Key/Value Select
-
-```JSON
-{
-    "TYPE": "select",
-    "name": "resolution",
-    "options": {
-        "720p": "HD",
-        "1080p": "Full_HD",
-        "1440p": "QHD"
-    }
-}
-```
-
-Keys are stored as values.
-
-Values are translated using:
-
-```
-select_verbose_<value>
-```
-
-* * *
-
-## Dynamic Select
-
-```JSON
-{
-    "TYPE": "select",
-    "name": "device",
-    "options_url": "/plugin/get_devices"
-}
-```
-
-NeoDeck fetches the endpoint automatically and fills the select.
-
-Supported response types:
-
-```JSON
-["option1", "option2"]
-```
-
-or:
-
-```JSON
-{
-    "id1": "Device 1",
-    "id2": "Device 2"
-}
-```
-
-* * *
-
-# Conditional Inputs
-
-Inputs can depend on another input value.
-
-Example:
-
-```JSON
-{
-    "TYPE": "input text",
-    "name": "ip",
-    "dependant_on": "network"
-}
-```
-
-The field only appears when the parent input matches the dependency value.
-
-* * *
-
-# System Inputs
-
-NeoDeck includes special native system path pickers.
-
-* * *
-
-## System Folder Picker
-
-```JSON
-{
-    "TYPE": "sys folder",
-    "name": "folder"
-}
-```
-
-Opens the OS folder picker.
-
-* * *
-
-## System File Picker
-
-```JSON
-{
-    "TYPE": "sys file",
-    "name": "file"
-}
-```
-
-Opens the OS file picker.
-
-* * *
-
-# Macro Recorder Input
-
-The macro recorder allows recording keyboard shortcuts directly from the UI.
-
-```JSON
-{
-    "TYPE": "macro_rec",
-    "name": "shortcut"
-}
-```
-
-Recorded macros are stored as JSON arrays.
-
-Example:
-
-```JSON
-[
-    "Ctrl+Shift+A",
-    "@wait_10ms",
-    "Alt+Enter"
+```python
+inputs=[
+    Select("source", options=["upload", "path"]),
+    UploadFile("file", show_when="upload", file_type=".wav"),
+    SystemFile("file", show_when="path"),
 ]
 ```
 
-* * *
+Several inputs may share a name when each has a different `show_when`: only one is
+visible, and the function gets a single `file` argument.
 
-# Labels & Translations
+`show_when` also accepts the name of a checkbox.
 
-Labels use the translation system automatically.
+---
 
-Example:
+## Labels
 
-```JSON
-{
-    "label": "Server Port"
-}
+The first of these that exists is shown:
+
+1. the translation `input_label__<name>`;
+2. the input's `label` (also translated through `input_label__<label>`, with
+   spaces as `_`);
+3. the name, made readable.
+
+A translation `input_help__<name>` adds an explanation under the field. Dropdown
+values of fixed lists use `select_verbose_<value>`.
+
+Translation keys are shared by all plugins, so prefer specific input names.
+
+---
+
+## JSON types
+
+This is how inputs look in [`buttons.json`](buttons-json.md):
+
+| Python | `TYPE` |
+|---|---|
+| `Text`, `Word` | `input text` |
+| `TextArea` | `textarea` |
+| `Url` | `input url` |
+| `Number` | `input number` |
+| `Checkbox` | `input checkbox` |
+| `Select` | `select`, with `options` or `options_url` |
+| `UploadFile` | `input file` |
+| `SystemFile` | `sys file` |
+| `SystemFolder` | `sys folder` |
+| `Macro` | `macro_rec` |
+
+```json
+{ "TYPE": "input text", "name": "who", "label": "Who", "required": true,
+  "placeholder": "Name", "dependant_on": "someone",
+  "attributes": { "maxlength": "32" } }
 ```
 
-Internally becomes:
-
-```
-input_label__Server_Port
-```
-
-* * *
-
-# HTML Attributes
-
-Extra attributes can be injected into the input element.
-
-Example:
-
-```JSON
-{
-    "TYPE": "input text",
-    "name": "username",
-    "attributes": {
-        "maxlength": "32",
-        "placeholder": "Username"
-    }
-}
-```
-
-* * *
-
-# Example Full Form
-
-```JSON
-[
-    {
-        "TYPE": "input text",
-        "name": "host",
-        "label": "Host"
-    },
-    {
-        "TYPE": "input number",
-        "name": "port",
-        "label": "Port"
-    },
-    {
-        "TYPE": "select",
-        "name": "quality",
-        "options": [
-            "low",
-            "medium",
-            "high"
-        ]
-    },
-    {
-        "TYPE": "input checkbox",
-        "name": "enabled"
-    }
-]
-```
-
-* * *
-
-# Supported Types
-
-| TYPE | Description |
-| --- | --- |
-| `input text` | Text input |
-| `input number` | Numeric input |
-| `input checkbox` | Boolean checkbox |
-| `textarea` | Multiline text |
-| `select` | Dropdown select |
-| `sys folder` | Native folder picker |
-| `sys file` | Native file picker |
-| `macro_rec` | Keyboard macro recorder |
-
-* * *
-
-# Notes
-
-* Inputs are generated entirely dynamically
-* Plugins should never manually inject HTML forms
-* Translation keys are generated automatically
-* `options_url` is recommended for dynamic device lists
-* `dependant_on` is useful for advanced forms
-* Macro inputs store serialized key sequences automatically
+`dependant_on` is `show_when`. Settings screens use a
+[different set of types](settings.md).

@@ -50,7 +50,7 @@ my-plugin/
 │
 ├── __init__.py
 ├── requirements.txt
-├── buttons.json
+├── catalogue.py
 │
 ├── assets/
 │   ├── icon.png
@@ -81,27 +81,6 @@ plugin_version = "1.0.0"
 ```
 
 Without `plugin_version`, the plugin will not be registered.
-
----
-
-## `buttons.json`
-
-Defines the plugin buttons and UI.
-
-The **key of each button entry is the text displayed on the button** —
-there is no separate `name` or `label` field.
-
-Example:
-
-```JSON
-{
-  "spotify": {
-    "Play/Pause": {
-      "command": "spotify_play_pause"
-    }
-  }
-}
-```
 
 ---
 
@@ -151,6 +130,14 @@ NeoDeck automatically copies and remaps assets internally.
 ## `scripts/`
 
 Contains frontend or helper scripts.
+
+---
+
+# Compatibility
+
+A plugin that declares its buttons in Python (`catalogue.py`) needs a NeoDeck
+version with the button registry. Older versions don't load it. Publish such a
+plugin only once that NeoDeck version is available to its users.
 
 ---
 
@@ -285,7 +272,9 @@ Enable:
 
 ```JSON
 {
-  "use_root_plugins": true
+  "neodeck": {
+    "use_root_plugins": true
+  }
 }
 ```
 

@@ -46,7 +46,7 @@ With `use_root_plugins=true`:
 plugins/
 └── my_plugin/
     ├── __init__.py
-    ├── buttons.json
+    ├── catalogue.py
     └── assets/
 ```
 
@@ -268,44 +268,56 @@ hello=Hello World
 
 # Buttons Not Appearing
 
-Possible causes:
+Check the log for one of these.
 
-* invalid `buttons.json`
-* JSON syntax error
-* duplicate button IDs
-* invalid command references
+## `Error loading __init__.py: ...`
 
-Check logs for:
+The plugin's code failed while being imported, often in `catalogue.py`. The
+message is the Python error.
+
+## `Could not register the buttons of plugin my_plugin: ...`
+
+A button is declared wrongly. The message names the command, for example:
 
 ```
-Error loading buttons.json
+/my_plugin_greet: 'run' takes (name) but the inputs are (who)
+/my_plugin_greet: 'run' needs a default for the optional input 'who'
+/my_plugin_greet: 'who' may contain spaces, so it must be the last input
+/my_plugin_greet: the command already exists
 ```
 
-Validate JSON formatting carefully.
+None of the plugin's buttons are added until it is fixed. See
+[what startup checks](buttons.md#what-startup-checks).
+
+## Raw keys instead of names
+
+A text such as `MY_PLUGIN_CATEGORY_NAME` means a
+[translation](languages.md#button-keys) is missing.
+
+## `Error loading buttons.json`
+
+For the older format: check the JSON.
 
 * * *
 
-# Commands Not Registering
+# Commands Not Working
 
-Commands are registered from:
-
-```Python
-plugin.command_map
-```
-
-Example:
+A [declared button](buttons.md) registers its command. Other commands come from
+`plugin.command_map`:
 
 ```Python
 plugin.command_map = {
-    "hello_world": hello_world
+    "/my_plugin_hello": lambda: hello_world()
 }
 ```
 
-Common issues:
+Common causes:
 
-* typo in command name
-* function not imported
-* command map missing
+* the command is spelled differently in the button and in the map;
+* NeoDeck already has that command, so yours is ignored;
+* the function needs the command text but has no parameter named `message`.
+
+A command that doesn't exist reports success and does nothing.
 
 * * *
 
@@ -453,7 +465,6 @@ print(plugin.command_map.keys())
 
 Always validate:
 
-* `buttons.json`
 * settings schemas
 * manifests
 

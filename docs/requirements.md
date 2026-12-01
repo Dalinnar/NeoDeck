@@ -28,6 +28,10 @@ requests==2.32.0
 
 # Automatic Installation
 
+!!! note
+    Requirements are installed for `.deck` plugins. In development mode
+    (`use_root_plugins`) install them yourself.
+
 During plugin loading:
 
 1. Plugin is extracted
@@ -134,7 +138,7 @@ my_plugin/
 │
 ├── __init__.py
 ├── requirements.txt
-├── buttons.json
+├── catalogue.py
 └── assets/
 ```
 

@@ -1,398 +1,141 @@
-# Commands.md — NeoDeck Command System
+# Commands
 
-## Overview
-This file defines the backend command execution system used by NeoDeck plugins. Commands act as the bridge between UI buttons and Python logic.
+A command is the text a button sends to the PC:
+
+```
+/my_plugin_greet Ana
+```
+
+The first word picks the function; the rest carries the values. When you
+[declare a button](buttons.md), NeoDeck registers the command and turns the text
+into function arguments for you.
 
 ---
 
-## Command System Architecture
+## Prefixes
 
-Flow:
-UI Button → command string → command_map → Python function → execution
+| Prefix | Meaning |
+|---|---|
+| `/` | Runs a function on the PC |
+| `!` | A slider; the new value is added at the end |
+| `$` | JavaScript run in the browser |
+| `#` | A built-in widget, such as `#monitor` |
+| `__multiaction__` | A sequence of other buttons |
+
+Start your commands with your plugin's name, so they don't collide with others.
 
 ---
 
-## Command Map
+## How values are written
 
-Commands are registered inside a plugin using `plugin.command_map`:
+By default each input follows the command, one space apart:
+
+```
+/my_plugin_move 10 20 fast mode
+```
+
+Only the **last** value may contain spaces. `Number`, `Word`, `Checkbox` and a
+`Select` with fixed options never do, so put free text (`Text`, paths, loaded
+options) last. A slider's value is read from the end, so the input before it may
+contain spaces.
+
+When several values may contain spaces, give a `format`:
+
+```python
+@buttons.action("/my_plugin_play", category="my_plugin", name="Play",
+                inputs=[SystemFile("path"), Checkbox("repeat")],
+                format="[{path}] {repeat}")
+def play(path=None, repeat=False):
+    ...
+```
+
+```
+/my_plugin_play [C:/My Sounds/air horn.mp3] true
+```
+
+Every input appears exactly once, with punctuation between two values. Spaces in
+the format are optional in the text.
+
+A field left empty, or hidden in the dialog, is not passed, so the parameter's
+default applies.
+
+!!! note
+    Saving a button removes line breaks and turns `"` into `'`.
+
+---
+
+## Commands without a button
+
+Use `plugin.command_map` for commands that no menu button declares, such as those
+your [dynamic folders](dynamic-folders.md) create:
 
 ```python
 plugin.command_map = {
-    "/hello": lambda: say_hello(),
-    "/echo": lambda message: echo(message),
+    "/my_plugin_refresh": lambda: refresh(),
+    "/my_plugin_scene": lambda message: change_scene(message.partition(" ")[2]),
 }
 ```
 
----
+A function with a parameter named `message` receives the **whole command text**,
+including the command; otherwise it is called without arguments.
 
-## Command Format
-
-Commands are string identifiers:
-
-```
-/command_name
-```
-
-They are referenced directly by UI buttons.
+Don't list a command both here and in your catalogue. A command that NeoDeck
+already has can't be replaced.
 
 ---
 
-## Arguments
+## Getters
 
-Commands may receive arguments depending on invocation:
-
-`message` is the full command string with all variables.
-
-an example of a full command is 
-`/obs_change_scene {scene_name}`
-
-message is configured to be the full string to be able to use it however the funcion needs it
-
-message might contain special 
-
+A getter returns the current value of a toggle or slider. A declared
+[toggle or slider](buttons.md#toggle) registers its own. By hand:
 
 ```python
-"/echo": lambda message: echo(message),
+plugin.getters = {
+    "!my_plugin_app_volume": lambda message: read_volume(message.split()[1]),
+}
+plugin.live_getters = ["!my_plugin_app_volume"]  # only if cheap
 ```
 
-Arguments are injected by NeoDeck at runtime.
+Return the value itself, such as `True` or `40`, or `None` when it is unknown.
 
 ---
 
-## Execution Logic
+## Return values
 
-When a command is executed:
+| A command function returns | The deck receives |
+|---|---|
+| nothing, text or a number | success, with the value as `data` |
+| `False` | failure |
+| a `dict` | that dictionary |
+| a Flask response | that response |
+| raises an exception | failure, with the message |
 
-1. Message is received
-2. Command is extracted (first token)
-3. command_map is searched
-4. Matching function is executed
-5. Result is returned
+A reply with a `redirect` path, such as `{"success": True, "redirect": "/settings"}`,
+sends the pressing device to that page of NeoDeck.
 
 ---
 
-## Process Command Function
+## HTTP endpoints
 
-Core backend handler:
+| Endpoint | Use |
+|---|---|
+| `POST /data/send` | Runs a command: `{"message": "/my_plugin_greet Ana"}` |
+| `POST /data/get` | Runs a getter |
+| `POST /deck/state` | The deck's once-a-second reading of live getters |
+| `POST /monitors` | Monitor values: `{"track": ["cpu"]}` |
+
+An unknown command is ignored and reported as a success.
+
+---
+
+## Monitors
+
+A monitor is a function without arguments whose result buttons can show.
+[Declare it with its buttons](buttons.md#monitor), or register only the data:
 
 ```python
-def process_command(message, command_type="command"):
-    message = message.strip()
-    cmd, _, rest = message.partition(" ")
-
-    command_dict = command_map if command_type == "command" else getter_map
-
-    func = command_dict.get(cmd)
-    if func:
-        return func(message) if "message" in func.__code__.co_varnames else func()
-
-    return ""
+plugin.monitors = { "my_plugin_stats": read_stats }
 ```
 
----
-
-## Getter System
-
-NeoDeck supports read-only commands via `getter_map`:
-
-- Used for data retrieval
-- Does not modify state
-- Same execution flow as commands
-
----
-
-## Monitors (System Data API)
-
-Monitors are a special backend feature used to fetch **real-time or computed system values** (CPU, RAM, custom stats, etc.) in a single request.
-
-Unlike commands, monitors are **batch-requested via HTTP** and return structured JSON data.
-
-* * *
-
-## API Endpoint
-
-```Python
-@app.route("/monitors", methods=["POST"])
-def usage():
-    return get_monitors(request.get_json()["track"])
-```
-
-### Request Format
-
-Monitors are requested using a JSON body:
-
-```JSON
-{
-  "track": ["cpu_usage", "ram_usage", "fps"]
-}
-```
-
-* `track` → list of monitor keys you want to fetch
-* Each key must exist in `monitors_map`
-
-* * *
-
-`Commands.md`.
-
-* * *
-
-## Monitors System (Full Architecture)
-
-## Overview
-
-The Monitor System is a **reactive data layer** used by NeoDeck buttons to display real-time values such as CPU usage, RAM, FPS, or custom plugin metrics.
-
-It is designed as a **pull-based batch API**:
-
-* Frontend requests multiple values at once
-* Backend resolves them using a registry (`monitors_map`)
-* Results are returned as JSON
-
-* * *
-
-## Frontend Usage
-
-A monitor button is defined like this:
-
-```JSON
-{
-  "command": "#monitor",
-  "track": ["cpu_usage", "ram_usage"]
-}
-```
-
-### Behavior
-
-When a button uses:
-
-```JavaScript
-buttonData.command === "#monitor"
-```
-
-The system:
-
-1. Calls `Initialize_monitors(track)`
-2. Creates a `<h2>` display element
-3. Continuously updates it with fetched values
-
-```JavaScript
-Initialize_monitors(this.data.track ?? undefined);
-```
-
-Each tracked key becomes a live value inside the UI.
-
-* * *
-
-## Backend Endpoint
-
-```Python
-@app.route("/monitors", methods=["POST"])
-def usage():
-    return get_monitors(request.get_json()["track"])
-```
-
-### Request format
-
-```JSON
-{
-  "track": ["cpu_usage", "fps", "ram_usage"]
-}
-```
-
-* * *
-
-## Monitor Map (Core Registry)
-
-The `monitors_map` is the **central registry of all available system metrics**.
-
-```Python
-monitors_map = {
-    "cpu_usage": get_cpu_usage,
-    "ram_usage": get_ram_usage,
-    "fps": get_fps,
-    "disk_usage": get_disk_usage,
-}
-```
-
-* * *
-
-## How It Works
-
-Each entry follows this structure:
-
-```Python
-"monitor_key": function()
-```
-
-### Rules
-
-* Functions take **no arguments**
-* Functions return a **single value**
-* Must be **fast-executing** (called frequently)
-* Must be **serializable** (JSON-safe)
-
-* * *
-
-## Execution Flow
-
-When a request arrives:
-
-```Python
-def get_monitors(requested_monitors):
-    global monitors_map
-    result = {}
-
-    for monitor in requested_monitors:
-        if monitor in monitors_map:
-            result[monitor] = monitors_map[monitor]()
-
-    return json.dumps(result, indent=4)
-```
-
-### Step-by-step
-
-1. Receive list of requested monitor keys (`track`)
-2. Loop through each key
-3. Validate it exists in `monitors_map`
-4. Execute the function
-5. Store result in response dictionary
-6. Return JSON string
-
-* * *
-
-## Example Request
-
-```JSON
-{
-  "track": ["cpu_usage", "fps"]
-}
-```
-
-## Example Response
-
-```JSON
-{
-  "cpu_usage": 18.4,
-  "fps": 144
-}
-```
-
-* * *
-
-## Frontend Binding (Important)
-
-In `MonitorButton`:
-
-```JavaScript
-if (this.data.command === "#monitor") {
-  Initialize_monitors(this.data.track ?? undefined);
-
-  const monitor = document.createElement("h2");
-  monitor.setAttribute("data_from", this.data.collect_data_from);
-
-  this.element.appendChild(monitor);
-}
-```
-
-### Key idea
-
-* `track` defines WHAT to fetch
-* `Initialize_monitors()` defines HOW often to fetch
-* `<h2 data_from="...">` defines WHERE to inject value
-
-* * *
-
-## Monitor Update Loop (Concept)
-
-Even if not shown directly, the system behaves like:
-
-```JavaScript
-setInterval(async () => {
-  const data = await request_data("/monitors", {
-    track: activeTracks
-  });
-
-  updateUI(data);
-}, 1000);
-```
-
-* * *
-
-## Adding a New Monitor
-
-To add a new metric:
-
-### 1. Define function
-
-```Python
-def get_gpu_usage():
-    return psutil.virtual_memory().percent
-```
-
-### 2. Register it
-
-```Python
-monitors_map["gpu_usage"] = get_gpu_usage
-```
-
-### 3. Use in UI
-
-```JSON
-{
-  "command": "#monitor",
-  "track": ["gpu_usage"]
-}
-```
-
-* * *
-
-## Design Rules
-
-* Monitors are **read-only**
-* Must not modify system state
-* Must be safe for high-frequency calls
-* Should avoid heavy computations
-* Should return consistent types
-
-* * *
-
-## Difference from Commands
-
-| Feature | Commands | Monitors |
-| --- | --- | --- |
-| Trigger type | UI / command string | HTTP POST request |
-| Execution | Single function call | Batch execution |
-| Arguments | Supported | Not supported |
-| Output format | Any | JSON dict |
-| Purpose | Actions / logic | Data retrieval |
-
-* * *
----
-
-## Placeholder Rules (Backend)
-
-Commands may contain placeholders:
-
-```
-/echo Hello {name}
-```
-
-These are resolved before execution.
-
----
-
-## Command Resolution Order
-
-1. Parse message
-2. Replace placeholders
-3. Match command
-4. Execute function
-5. Return result
-
----
-
-## Failure Handling
-
-If no command is found:
-- Command is ignored
-- Empty response is returned
+It must return something that converts to JSON. The deck asks every 5 seconds for
+the monitors it is showing, so it should be quick and change nothing.

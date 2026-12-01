@@ -15,7 +15,7 @@ my_plugin/
 ├── functions.py
 ├── routes.py
 ├── requirements.txt
-├── catalogue.py      # buttons (or buttons.json)
+├── catalogue.py
 │
 ├── assets/
 │   ├── icon.jpg
@@ -43,8 +43,8 @@ This file usually contains:
 
 - Metadata
 - Flask Blueprint
-- Command registration
-- Monitor registration
+- Button registration (`plugin.buttons`)
+- Commands without a button
 - Settings
 - Routes
 - Initialization logic
@@ -125,28 +125,33 @@ psutil
 
 ---
 
-## `buttons.json`
+## `catalogue.py`
 
-Defines buttons added by the plugin.
+Declares the plugin's buttons, each next to the function it runs.
 
-NeoDeck automatically loads and merges this file into the global button registry.
+```Python
+from app.buttons.registry import Registry
 
-The **key of each button entry is the text displayed on the button** —
-there is no separate `label` or `name` field.
+from . import functions
 
-Example:
+buttons = Registry("my_plugin")
 
-```JSON
-{
-  "my_plugin": {
-    "Hello": {
-      "command": "/hello"
-    }
-  }
-}
+
+@buttons.action("/my_plugin_hello", category="my_plugin", name="Hello")
+def hello():
+    functions.say_hello()
 ```
 
-Button styling and advanced options are covered in `buttons.md`.
+`__init__.py` hands it to NeoDeck:
+
+```Python
+from .catalogue import buttons
+
+plugin.buttons = buttons
+```
+
+See [Buttons](buttons.md). Older plugins use [`buttons.json`](buttons-json.md)
+instead, which still works.
 
 ---
 
@@ -228,7 +233,7 @@ languages/
 
 NeoDeck merges all plugin language files into the global translation system.
 
-Language handling is covered in `languages.md`.
+Language handling is covered in [Languages](languages.md).
 
 ---
 
@@ -263,5 +268,3 @@ Recommended practices:
 - Keep assets organized
 - Use clear plugin names
 - Avoid global state when possible
-
-Additional recommendations are covered in `best-practices.md`.

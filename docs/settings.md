@@ -77,12 +77,12 @@ loader takes care of the rest.
 
 1. **Pass 1** — every `.deck`/plugin directory is extracted, its
    `__init__.py` is executed (this is where `plugin = Blueprint(...)`,
-   `plugin.settings = {...}`, `plugin.command_map = {...}`, etc. get
+   `plugin.settings = {...}`, `plugin.buttons = ...`, etc. get
    defined), and its blueprint is registered on the Flask app.
 2. **Pass 2** — *after every plugin has finished Pass 1*, NeoDeck loops
    over `app.blueprints` and calls `register_plugin_settings(name,
-   plugin.settings)` for each one, plus wires up `command_map`,
-   `monitors`, and `getters`.
+   plugin.settings)` for each one, plus wires up `buttons`,
+   `command_map`, `monitors`, and `getters`.
 
 The practical consequence: **your plugin's settings category is not
 registered yet while your `__init__.py` module body is still

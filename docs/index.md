@@ -2,44 +2,44 @@
 
 Welcome to the NeoDeck plugin development documentation.
 
-NeoDeck plugins can extend:
-- buttons
-- commands
-- monitors
-- frontend scripts
-- translations
-- routes
-- backend systems
+A plugin adds buttons to the deck and the Python code they run. It can also add
+settings, routes, monitors, frontend scripts and translations. Plugins are
+distributed as `.deck` packages and loaded when NeoDeck starts.
 
-Plugins are distributed using the `.deck` format and loaded dynamically at runtime.
+A button is declared once, next to its function:
+
+```python
+@buttons.action("/my_plugin_greet", category="my_plugin", name="Greet",
+                inputs=[Text("who", required=True)])
+def greet(who):
+    print(f"Hello {who}")
+```
 
 ---
 
-# Documentation
+## Getting started
 
-## Getting Started
+- [Getting Started](getting-started.md)
+- [Plugin Structure](plugin-structure.md)
+- [Metadata](metadata.md)
 
-- Getting Started
-- Plugin Structure
-- Metadata
+## Core concepts
 
-## Core Systems
-
-- Buttons
-- Commands
-- Monitors
-- Routes
+- [Buttons](buttons.md)
+- [Inputs](inputs.md)
+- [Commands](commands.md)
+- [Dynamic Folders](dynamic-folders.md)
+- [Settings](settings.md)
+- [Routes](routes.md)
 
 ## Resources
 
-- Assets
-- Languages
-- Settings
-- Requirements
+- [Assets](assets.md)
+- [Languages](languages.md)
+- [Requirements](requirements.md)
 
-## Advanced Topics
+## Plugin system
 
-- Loading Process
-- Packaging
-- Debugging
-- Best Practices
+- [Loading Process](loading-process.md)
+- [Packaging](packaging.md)
+- [Debugging](debugging.md)

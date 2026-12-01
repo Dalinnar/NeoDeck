@@ -53,7 +53,7 @@ When enabled:
 
 * folders are loaded directly
 * `.deck` extraction is skipped
-* requirements are not auto-installed repeatedly
+* requirements are **not** installed
 * plugin iteration becomes much faster
 
 Recommended during plugin development.
@@ -105,7 +105,7 @@ The loader searches for:
 | --- | --- |
 | `__init__.py` | Plugin entrypoint |
 | `requirements.txt` | Python dependencies |
-| `buttons.json` | Button definitions |
+| `buttons.json` | Button definitions in the older format |
 | `languages/` | Translation files |
 | `assets/` | Images and static files |
 | `scripts/` | Frontend JavaScript |
@@ -245,7 +245,8 @@ Supported runtime extensions:
 
 | Property | Purpose |
 | --- | --- |
-| `plugin.command_map` | Custom commands |
+| `plugin.buttons` | Buttons declared in Python, with their commands |
+| `plugin.command_map` | Commands without a button |
 | `plugin.monitors` | Real-time monitors |
 | `plugin.getters` | Dynamic value providers |
 | `plugin.settings` | Settings schema |
@@ -254,7 +255,7 @@ Example:
 
 ```Python
 plugin.command_map = {
-    "hello_world": hello_world
+    "/my_plugin_hello": hello_world
 }
 ```
 
@@ -264,27 +265,15 @@ These systems are merged into NeoDeck's global registries.
 
 # Button Loading
 
-NeoDeck scans for:
+Buttons come from two places:
 
-```
-buttons.json
-```
+* `plugin.buttons`, a [registry](buttons.md). After all plugins are imported,
+  NeoDeck checks it, registers its commands, getters and monitors, and adds its
+  menu entries. If anything is wrong, or a command already exists, the log says
+  so and none of that plugin's buttons are added.
+* [`buttons.json`](buttons-json.md), read while the plugin's files are loaded.
 
-Button definitions are merged into the global button system.
-
-Internal process:
-
-```Python
-_process_buttons_json(...)
-```
-
-Buttons may reference:
-
-* commands
-* assets
-* styles
-* monitors
-* getters
+Both add to the same menu.
 
 * * *
 
@@ -426,10 +415,11 @@ Typical startup flow:
 5. Install requirements
 6. Load Python modules
 7. Register blueprints
-8. Load buttons
+8. Read `buttons.json`, if present
 9. Copy assets/scripts
 10. Merge languages
-11. Register commands/monitors/getters/settings
+11. Register settings, buttons (`plugin.buttons`), commands, monitors and getters
+12. Call each `plugin.init()` just before the server starts
 
 * * *
 

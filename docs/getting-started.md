@@ -1,78 +1,81 @@
 # Getting Started
 
-Welcome to the NeoDeck plugin development guide.
+NeoDeck turns a phone or tablet into a stream deck for your Windows PC. The deck
+is a web page; the buttons run on the PC. Plugins add buttons, routes, monitors
+and settings.
 
-NeoDeck is a customizable macro platform inspired by Stream Deck.  
-The frontend runs on your phone as a web app, while the backend runs on your PC using Flask.  
-Plugins allow developers to extend NeoDeck with custom commands, routes, monitors, buttons, integrations, and more.
-
-This guide will help you create your first plugin.
+This guide builds a small plugin.
 
 ---
 
-# How Plugins Work
+## 1. Turn on development mode
 
-NeoDeck loads plugins dynamically during startup.
+Plugins are normally `.deck` packages. While developing, let NeoDeck load plain
+folders by setting this in the settings:
 
-Each plugin is loaded as a Flask Blueprint and can register:
-
-- Commands
-- Routes
-- Monitors
-- Getters
-- Settings
-- Assets
-- Buttons
-- Language files
-
-Plugins are distributed as `.deck` packages or loaded directly from folders in development mode.
-
----
-
-# Plugin Folder Structure
-
-A minimal plugin looks like this:
-
-```txt
-my_plugin/
-│
-├── __init__.py
-├── functions.py
-├── routes.py
-├── requirements.txt
-│
-├── assets/
-│   └── icon.jpg
-│
-├── languages/
-│   └── en.lang
-│
-└── buttons.json
-````
-
-* * *
-
-# Creating Your First Plugin
-
-Create a new folder inside the `plugins/` directory.
-
-Example:
-
+```json
+{ "neodeck": { "use_root_plugins": true } }
 ```
+
+---
+
+## 2. Create the folder
+
+```text
 plugins/my_plugin/
+├── __init__.py
+├── catalogue.py      # the buttons
+├── functions.py      # what they do
+└── languages/
+    └── en_US.lang
 ```
 
-Inside it, create an `__init__.py` file.
+The folder name becomes the Python package name; use letters, numbers and `_`.
 
-* * *
+---
 
-# Basic Plugin Example
+## 3. Write the logic
 
-```Python
+`functions.py`:
+
+```python
+def greet(who):
+    print(f"Hello {who}")
+```
+
+---
+
+## 4. Declare a button
+
+`catalogue.py`:
+
+```python
+from app.buttons.registry import Registry, Text
+
+from . import functions
+
+buttons = Registry("my_plugin")
+
+
+@buttons.action("/my_plugin_greet", category="my_plugin", name="Greet",
+                inputs=[Text("who", required=True)])
+def greet(who):
+    functions.greet(who)
+```
+
+---
+
+## 5. Register the plugin
+
+`__init__.py`:
+
+```python
 from flask import Blueprint
 
+from .catalogue import buttons
+
 plugin_name = "my_plugin"
-plugin_version = "1.0.0"
+plugin_version = "1.0.0"   # required: without it the plugin is not loaded
 
 plugin = Blueprint(plugin_name, __name__)
 
@@ -81,109 +84,55 @@ plugin.metadata = {
     "version": plugin_version,
     "creators": ["Your Name"],
     "description": "My first NeoDeck plugin",
-    "icon": "assets/icon.jpg"
+    "icon": "assets/icon.jpg",
 }
 
-plugin.command_map = {}
+plugin.buttons = buttons
 
-plugin.monitors = {}
 
 def init():
-    print("Plugin initialized")
+    """Optional: runs once, after every plugin is loaded."""
+
 
 plugin.init = init
 ```
 
-* * *
+---
 
-# Required Variables
+## 6. Name the category
 
-Every plugin should define:
-
-| Variable | Description |
-| --- | --- |
-| `plugin_name` | Unique plugin identifier |
-| `plugin_version` | Current plugin version |
-| `plugin` | Flask Blueprint instance |
-| `plugin.metadata` | Plugin metadata |
-
-* * *
-
-# Metadata
-
-NeoDeck uses metadata to display plugin information inside the application.
-
-Example:
-
-```Python
-plugin.metadata = {
-    "name": "my_plugin",
-    "version": "1.0.0",
-    "creators": ["Your Name"],
-    "description": "Example plugin",
-    "icon": "assets/icon.jpg"
-}
-```
-
-* * *
-
-# Development Mode
-
-NeoDeck supports loading plugins directly from folders.
-
-Enable:
-
-```JSON
-{
-  "neodeck": {
-    "use_root_plugins": true
-  }
-}
-```
-
-When enabled, NeoDeck loads plugin folders directly instead of `.deck` packages.
-
-This is recommended during development.
-
-* * *
-
-# Requirements
-
-If your plugin needs external Python packages, add a `requirements.txt` file.
-
-Example:
+`languages/en_US.lang`:
 
 ```
-requests
-psutil
+MY_PLUGIN_CATEGORY_NAME=My Plugin
+MY_PLUGIN_greet__btn_name=Greet
+input_label__who=Name
 ```
 
-NeoDeck automatically installs dependencies when the plugin is loaded.
+---
 
-* * *
+## 7. Try it
 
-# Plugin Initialization
+Restart NeoDeck, open the edit menu on the deck, find **My Plugin**, and drag
+**Greet** onto an empty cell. Enter a name, save, and press the button.
 
-Plugins may define an optional `init()` function.
+If the category is missing, check the log; see [Debugging](debugging.md).
 
-```Python
-def init():
-    print("Plugin loaded")
-```
+---
 
-NeoDeck will call this function after loading the plugin.
+## Dependencies
 
-* * *
+List extra packages in `requirements.txt`. They are installed for `.deck`
+plugins, **not** in development mode: install them yourself while developing.
 
-# Loading Process
+---
 
-During startup NeoDeck will:
+## Next
 
-1. Scan the `plugins/` directory
-2. Load `.deck` packages or folders
-3. Install dependencies
-4. Register blueprints
-5. Register commands, monitors, getters, and settings
-6. Load buttons and assets
+- [Buttons](buttons.md): toggles, sliders, gestures and monitors
+- [Inputs](inputs.md): the fields a button can ask for
+- [Dynamic Folders](dynamic-folders.md): pages built when opened
+- [Settings](settings.md): configuration screens
 
-* * *
+The [`plugin_template`](https://github.com/Dalinnar/NeoDeck-plugins) plugin has a
+working example of each kind of button.

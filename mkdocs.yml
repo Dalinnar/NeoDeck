@@ -42,14 +42,15 @@ nav:
       - Plugin Structure: plugin-structure.md
       - Metadata: metadata.md
       - Settings: settings.md
+      - Buttons: buttons.md
       - Inputs: inputs.md
       - Commands: commands.md
-      - Buttons: buttons.md
-      - Buttons in Python: python-buttons.md
+      - Dynamic Folders: dynamic-folders.md
       - Routes: routes.md
       - Assets: assets.md
       - Languages: languages.md
       - Requirements: requirements.md
+      - buttons.json (older format): buttons-json.md
 
   - Plugin System:
       - Loading Process: loading-process.md

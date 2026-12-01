@@ -1,553 +1,277 @@
-# Buttons.md — NeoDeck Button & UI System
+# Buttons
 
-!!! tip
-    New plugins should declare buttons in Python: see
-    [Buttons in Python](python-buttons.md). This page describes the underlying
-    format, which `buttons.json` still uses.
+A button is declared **once, in Python, next to the function it runs**. From that
+declaration NeoDeck builds the menu entry, the saved command, the dialog that
+asks for its values, and registers the function.
 
-## Overview
+!!! note
+    Plugins that use this need a NeoDeck version with the button registry; older
+    versions do not load them. The [`buttons.json` format](buttons-json.md)
+    keeps working.
 
-This file defines NeoDeck's UI button system.
+---
 
-Buttons are interactive UI elements that:
+## Setup
 
-* collect user input
-* build commands
-* execute backend/frontend actions
-* render dynamic widgets
-* support realtime monitoring systems
+`catalogue.py`:
 
-Buttons act as the bridge between the frontend UI and the command execution pipeline.
+```python
+from app.buttons.registry import Registry, Text
 
-* * *
+from . import functions
 
-# Button System Flow
+buttons = Registry("my_plugin")
 
-```
-Button
-  ↓
-Input Collection
-  ↓
-Placeholder Replacement
-  ↓
-Command Generation
-  ↓
-Execution Dispatch
-  ↓
-Backend / Frontend Handler
+
+@buttons.action("/my_plugin_greet", category="my_plugin", name="Greet",
+                inputs=[Text("who", required=True)])
+def greet(who):
+    functions.greet(who)
 ```
 
-* * *
+`__init__.py`:
 
-# Basic Button Structure
+```python
+from .catalogue import buttons
 
-Example:
-
-```JSON
-{
-  "My Button": {
-    "command": "/hello",
-    "inputs": []
-  }
-}
+plugin.buttons = buttons
 ```
 
-* * *
+That is all: no `buttons.json` and no `command_map` entry.
 
-# Button Properties
+!!! warning "Use one import style"
+    Import `catalogue` the same way `__init__.py` imports your other modules
+    (`from .catalogue` with `from .functions`, or `from my_plugin.catalogue`
+    with `from my_plugin.functions`). Mixing them loads a module twice, and each
+    copy has its own variables.
 
-## Core Properties
+---
 
-| Property | Description |
-| --- | --- |
-| command | command executed by the button |
-| inputs | input definitions |
-| style | visual customization |
-| toggleable | persistent ON/OFF state |
-| TYPE | special button type |
+## Common arguments
 
-* * *
+| Argument | Meaning |
+|---|---|
+| `category` | Menu section, normally your plugin's name |
+| `name` | The button's name in the menu |
+| `group` | Optional sub-section inside the category |
+| `inputs` | What the dialog asks for; see [Inputs](inputs.md) |
+| `image` | A file in `assets/`, or a path starting with `/` |
+| `image_size` | Icon size, such as `"60%"` |
+| `format` | How values are written in the command; see [Commands](commands.md#how-values-are-written) |
 
-# Command Types
+!!! warning "Do not rename placed buttons"
+    `category`, `group` and `name` identify a button the user has already placed,
+    and the command is saved with it. Renaming them stops existing buttons from
+    being edited; changing the command stops them from working.
 
-NeoDeck supports multiple command categories.
+---
 
-| Prefix | Purpose |
-| --- | --- |
-| `/` | backend command |
-| `$` | frontend/internal function |
-| `#` | special widget/UI handler |
+## Kinds of button
 
-Examples:
+| Method | What it is | Functions you give it |
+|---|---|---|
+| `action` | Runs once per press | the decorated one |
+| `toggle` | Shows an on/off state read from your program | `.run`, `.state` |
+| `slider` | A knob or slider that reads and writes a number | `.set`, `.get` |
+| `gestures` | A different command per click, double click and hold | `.choice(...)` |
+| `frontend` | Runs in the browser | none |
+| `monitor` | Shows a figure that updates | the read function |
 
-```JSON
-{
-  "command": "/write hello"
-}
+### Action
+
+```python
+from app.buttons.registry import Number, Registry
+
+buttons = Registry("my_plugin")
+
+
+@buttons.action("/my_plugin_wait", category="my_plugin", name="Wait",
+                inputs=[Number("seconds")], image="clock.png", image_size="60%")
+def wait(seconds=1):
+    ...
 ```
 
-```JSON
-{
-  "command": "$fullscreen()"
-}
+The parameters are the input names, with `-` written as `_`. An input that is not
+`required` needs a default.
+
+For something that switches on and off but **can't report its state**, add
+`toggleable=True`. The button changes its look on every press.
+
+```python
+@buttons.action("/my_plugin_record", category="my_plugin", name="Record",
+                toggleable=True)
+def record():
+    ...
 ```
 
-```JSON
-{
-  "command": "#monitor"
-}
+### Toggle
+
+```python
+mute = buttons.toggle(
+    "/my_plugin_mute", category="my_plugin", name="Mute", image="mic.svg",
+    on_appearance={"image": "mic_off.svg", "background_color": "#da373c"})
+
+
+@mute.run
+def toggle_mute():
+    ...
+
+
+@mute.state
+def is_muted():
+    return False
 ```
 
-* * *
+`.state` returns `True` or `False`. `on_appearance` is the look suggested while
+on, with any of `text`, `background_color`, `text_color` and `image`. The user
+can change it.
 
-# Placeholder System
+### Slider
 
-Commands support dynamic placeholders.
+The command starts with `!`.
 
-Example:
+```python
+volume = buttons.slider("!my_plugin_volume", category="my_plugin",
+                        name="Volume", min=0, max=200)
 
-```
-/write Hello {name}
-```
 
-Runtime result:
+@volume.set
+def set_volume(value):
+    ...
 
-```
-/write Hello Gonzalo
-```
 
-Placeholders are replaced using collected input values.
-
-* * *
-
-# Input System
-
-Buttons may define dynamic inputs.
-
-Example:
-
-```JSON
-"inputs": [
-  {
-    "TYPE": "input text",
-    "name": "message"
-  }
-]
+@volume.get
+def get_volume():
+    return 50
 ```
 
-Inputs are injected into placeholders during command generation.
+`.set` receives the inputs plus `value`; `.get` receives the inputs only. For a
+number that can't be read back, pass `write_only=True` and leave out `.get`.
 
-* * *
+### Gestures
 
-# Supported Input Types
+One button on the deck, where the user picks a command for each gesture.
 
-NeoDeck supports multiple dynamic input types.
+```python
+from app.buttons.registry import SystemFile
 
-| Type | Description |
-| --- | --- |
-| input text | simple text field |
-| textarea | multiline text input |
-| select | dropdown selector |
-| input file | uploaded file input |
-| input url | validated URL input |
-| sys file | native system file picker |
-| sys folder | native folder picker |
-| macro_rec | macro recorder |
-| input number | numeric input |
+counter = buttons.gestures(
+    category="my_plugin", name="Counter",
+    gestures=["single_click", "double_click", "hold"],
+    inputs=[Number("amount"), SystemFile("path", shared=True)])
 
-* * *
 
-# Conditional Inputs
+@counter.choice("add", "/my_plugin_add", format="[{path}] {amount}")
+def add(path=None, amount=1):
+    ...
 
-Inputs may depend on another input value.
 
-Example:
-
-```JSON
-{
-  "TYPE": "input file",
-  "name": "selected_option",
-  "dependant_on": "uploaded_file"
-}
+@counter.choice("reset", "/my_plugin_reset", format="[{path}]")
+def reset(path=None):
+    ...
 ```
 
-Conditional inputs are only rendered when their dependency matches.
+- Each choice uses the inputs named in its `format`; without a `format` it has
+  none.
+- A `shared=True` input is asked once for the whole button; the others are asked
+  for each gesture.
+- The text of each choice comes from the translation `option_verbose_<label>`.
 
-Used for:
+### Frontend
 
-* mode selectors
-* advanced forms
-* dynamic configuration systems
+The browser handles these, so there is no Python function. The command starts
+with `$` (JavaScript), or `#` (a built-in widget).
 
-* * *
+```python
+from app.buttons.registry import Select
 
-# Dynamic Select Options
-
-Select inputs may load values dynamically from backend APIs.
-
-Example:
-
-```JSON
-{
-  "TYPE": "select",
-  "name": "disk-letter",
-  "options_url": "/api/disks"
-}
+buttons.frontend("$open_my_folder('{kind}')", category="my_plugin",
+                 name="Open folder",
+                 inputs=[Select("kind", options=["scenes", "sources"])])
 ```
 
-Options are fetched at runtime.
+Put the JavaScript function in a `.js` file in `scripts/` or `assets/`. Values
+are placed in the code as written, so quote them. See
+[Dynamic Folders](dynamic-folders.md).
 
-Used for:
+### Monitor
 
-* disks
-* GPUs
-* folders
-* devices
-* plugin-generated content
+```python
+def read_stats():
+    return {"viewers": 10, "followers": 200}
 
-* * *
 
-# Style System
-
-Buttons support a customizable style object.
-
-Example:
-
-```JSON
-{
-  "style": {
-    "image": "reload.png",
-    "image_size": "50%"
-  }
-}
+stats = buttons.monitor("my_plugin_stats", read_stats, category="my_plugin")
+stats.value("viewers")
+stats.value("followers", name="Followers")
 ```
 
-* * *
+`read_stats()` takes no arguments and is called every 5 seconds while one of
+these buttons is on screen. `value("viewers")` shows `read_stats()["viewers"]`;
+`value(name="All")` shows the whole result. `path="{disk}"` with a matching
+input reads `read_stats()[disk][field]`; such a `Select` needs fixed `options`
+or a `url`.
 
-## Supported Style Properties
+---
 
-| Property | Description |
-| --- | --- |
-| image | button image/icon |
-| image_size | icon scale |
-| background_color | button background |
-| text_color | text color |
-| blank_img | disables default image rendering |
+## Live state
 
-* * *
+The deck asks **live** toggles and sliders for their state **every second**, so
+they follow changes made outside NeoDeck.
 
-# Blank Image Buttons
-
-Some buttons intentionally render without an image.
-
-Example:
-
-```JSON
-{
-  "blank_img": true
-}
+```python
+buttons = Registry("my_plugin", live=True)            # all of them
+buttons.toggle("/x", category="c", name="n", live=True)  # or one
 ```
 
-Used for:
+Plugins are **not live by default**. Only make a button live when reading is
+cheap, such as over a connection you keep open. Opening a connection or calling a
+web service on each read is too much. A read that fails or is slow is retried
+after 10 seconds.
 
-* monitors
-* trackpads
-* custom rendered widgets
+---
 
-* * *
+## Reporting results
 
-# Toggleable Buttons
+- **Raise an exception** to report that a press failed; the button flashes.
+- Return `False` for a failure without details.
+- Otherwise return nothing, plain data or a Flask response. Don't return other
+  objects, such as a process handle: they can't be sent to the deck.
 
-Buttons may persist an ON/OFF state.
+Functions run inside a request, so `current_app` works.
 
-Example:
+---
 
-```JSON
-{
-  "command": "/soundcontrol_mute",
-  "toggleable": true
-}
-```
+## Names and translations
 
-Toggleable buttons:
+Add these to `languages/*.lang`:
 
-* keep visual state
-* support active/inactive styling
-* synchronize with backend state systems
+| Key | For |
+|---|---|
+| `MY_PLUGIN_CATEGORY_NAME` | The category title. Without it the key itself is shown |
+| `MY_PLUGIN_group__category_name` | A group title |
+| `MY_PLUGIN_name__btn_name` | A button; `name` is shown without it |
+| `MY_PLUGIN_group_name__btn_name` | A button inside a group |
 
-Common uses:
+The category is in capitals; group and name are lowercase with spaces as `_`. See
+[Languages](languages.md) for input labels.
 
-* mute buttons
-* pause/play systems
-* recording states
-* OBS controls
-* smart device toggles
+---
 
-* * *
+## What startup checks
 
-# Multi-Action Buttons
+A mistake is reported in the log when the plugin loads, and **none** of that
+plugin's buttons are added:
 
-Buttons may contain multiple interaction handlers.
+- a command with spaces or the wrong first character;
+- a command that already exists, or two buttons with the same name;
+- a missing function, or parameters that don't match the inputs;
+- an optional input without a default;
+- a free-text input that isn't last, without a `format`.
 
-Example:
+---
 
-```JSON
-{
-  "commands": {
-    "single_click": "/hello",
-    "double_click": "/echo {text}"
-  }
-}
-```
+## Commands without a button
 
-Supported interaction examples:
-
-* single click
-* double click
-* hold
-* long press
-
-Each interaction maps to a different command.
-
-* * *
-
-# MultiAction Mode
-
-Special UI mode:
-
-```JSON
-{
-  "command": "__multiaction__"
-}
-```
-
-Handled separately by the UI builder.
-
-Used for:
-
-* macro systems
-* grouped actions
-* advanced interaction flows
-
-* * *
-
-# Multiple Button Definitions
-
-Buttons may define multiple variants using:
-
-```JSON
-{
-  "TYPE": "multiple"
-}
-```
-
-Example:
-
-```JSON
-{
-  "TYPE": "multiple",
-  "commands": {
-    "play": {},
-    "pause": {}
-  }
-}
-```
-
-Used for:
-
-* grouped controls
-* monitoring variants
-* category expansion
-* auto-generated button collections
-
-* * *
-
-# Monitoring Buttons
-
-Monitoring buttons display realtime system data.
-
-Example:
-
-```JSON
-{
-  "command": "#monitor",
-  "track": "cpu",
-  "collect_data_from": "usage_dict.cpu.usage_percent"
-}
-```
-
-Monitoring buttons:
-
-* continuously update
-* subscribe to tracked values
-* render dynamic UI states
-
-Common tracking sources:
-
-* CPU
-* memory
-* GPU
-* disks
-* network
-
-* * *
-
-# Realtime Tracking System
-
-Monitoring buttons may define:
-
-| Property | Description |
-| --- | --- |
-| track | data category |
-| collect_data_from | value path |
-
-Example:
-
-```JSON
-{
-  "track": "memory",
-  "collect_data_from": "usage_dict.memory.used_gb"
-}
-```
-
-* * *
-
-# Special UI Buttons
-
-Some buttons behave as interactive widgets instead of standard commands.
-
-Examples:
-
-* trackpads
-* virtual keyboards
-* monitoring displays
-* remote control surfaces
-
-These buttons are handled by specialized frontend systems.
-
-* * *
-
-# File Handling
-
-If inputs contain uploaded files:
-
-1. file is uploaded
-2. backend stores file
-3. placeholder is replaced with final path
-4. command executes using resolved path
-
-* * *
-
-# Button Generator System
-
-UI generation is handled through:
-
-* generate_button()
-* setup_multiaction()
-* setup_actions()
-
-Responsibilities:
-
-* rendering inputs
-* preview generation
-* dialog creation
-* interaction binding
-* validation
-* customization UI
-
-* * *
-
-# Button Builder System
-
-Core builder functions:
-
-* buildButton()
-* buildActions()
-* buildMultiactionButton()
-
-Responsibilities:
-
-* validation
-* serialization
-* saving state
-* folder uploads
-* command generation
-
-* * *
-
-# Validation Rules
-
-Before saving:
-
-* required inputs must exist
-* placeholders must resolve correctly
-* multi-action buttons require at least one action
-* invalid dependencies are rejected
-
-* * *
-
-# Button Execution Pipeline
-
-## Execution Steps
-
-1. User presses button
-2. Inputs are collected
-3. Placeholders are resolved
-4. Final command is generated
-5. Command is dispatched
-6. Backend/frontend handler executes action
-
-* * *
-
-# Button Data Output
-
-Generated buttons are serialized into objects.
-
-Example:
-
-```JSON
-{
-  "command": "/echo Hello",
-  "btn_text": "My Button",
-  "background_color": "#1e1e1e",
-  "text_color": "#ffffff",
-  "column": 0,
-  "row": 0
-}
-```
-
-* * *
-
-# UI Customization
-
-Buttons support:
-
-* text labels
-* icons/images
-* colors
-* sizing
-* grid positioning
-* widget rendering
-
-* * *
-
-# Architecture Summary
-
-NeoDeck separates:
-
-* UI button definitions
-* command generation
-* realtime tracking
-* execution handlers
-
-Buttons define:
-
-* user interaction
-* data collection
-* visual behavior
-
-Commands define:
-
-* backend/frontend logic
-
-Placeholders connect both systems dynamically.
+Commands that only your [dynamic folders](dynamic-folders.md) create have no menu
+entry. Register those in [`plugin.command_map`](commands.md#commands-without-a-button).

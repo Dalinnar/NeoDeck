@@ -161,3 +161,23 @@ missing_key
 This helps identify missing translations during development.
 
 * * *
+
+# Button Keys
+
+| Key | For |
+| --- | --- |
+| `MY_PLUGIN_CATEGORY_NAME` | A menu category |
+| `MY_PLUGIN_group__category_name` | A group in a category |
+| `MY_PLUGIN_name__btn_name` | A button |
+| `MY_PLUGIN_group_name__btn_name` | A button in a group |
+| `input_label__<name>` | A field of the button dialog |
+| `input_help__<name>` | Explanation under that field |
+| `select_verbose_<value>` | A dropdown value from a fixed list |
+| `option_verbose_<label>` | A choice of a [gestures button](buttons.md#gestures) |
+
+The category is in capitals. Group and button names are lowercase, with spaces
+written as `_`.
+
+A button without a `__btn_name` translation shows its `name`. A category or a
+gesture choice without one shows the key itself, so always translate those in
+`en_US`.

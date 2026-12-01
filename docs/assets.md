@@ -119,31 +119,27 @@ This prevents conflicts between plugins.
 
 * * *
 
-# Automatic Image Remapping
+# Button Images
 
-If a plugin contains a `buttons.json`, NeoDeck automatically rewrites image paths.
+A button's `image` is a file name relative to `assets/`:
 
-Example input:
-
-```JSON
-{
-  "style": {
-    "image": "icons/play.png"
-  }
-}
+```Python
+buttons.action("/my_plugin_play", category="my_plugin", name="Play",
+               image="icons/play.png")
 ```
 
-Automatically becomes:
+NeoDeck turns it into the address of the copied file:
 
-```JSON
-{
-  "style": {
-    "image": "/temp/myplugin__icons__play.png"
-  }
-}
+```
+/temp/my_plugin__icons__play.png
 ```
 
-You do not need to manually rewrite paths.
+This applies to `image` and to the image in `on_appearance`, here and in
+[`buttons.json`](buttons-json.md). A path starting with `/` is left as it is.
+Don't include `assets/` in the name.
+
+Buttons you create in [dynamic folders](dynamic-folders.md) are not rewritten:
+give them the full `/temp/...` address.
 
 * * *
 
@@ -168,7 +164,7 @@ Example:
 ```
 my_plugin/
 ├── __init__.py
-├── buttons.json
+├── catalogue.py
 ├── assets/
 │   ├── logo.png
 │   └── icons/
@@ -177,7 +173,7 @@ my_plugin/
 │   ├── ui.js
 │   └── helper.py
 └── languages/
-    └── en.lang
+    └── en_US.lang
 ```
 
 * * *
@@ -193,9 +189,9 @@ languages/
 Supported format:
 
 ```
-en.lang
-es.lang
-fr.lang
+en_US.lang
+es_ES.lang
+fr_FR.lang
 ```
 
 Example:
@@ -243,22 +239,3 @@ Large plugins should separate:
 * scripts
 
 instead of putting everything in one folder.
-
-* * *
-
-# Example buttons.json
-
-```JSON
-{
-  "media": {
-    "play_button": {
-      "text": "Play",
-      "style": {
-        "image": "icons/play.png"
-      }
-    }
-  }
-}
-```
-
-NeoDeck handles the remapping automatically.

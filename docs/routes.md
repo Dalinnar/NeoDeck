@@ -72,31 +72,9 @@ def status():
 
 # Dynamic Folder Routes
 
-Routes can generate dynamic folders/buttons.
-
-Example:
-
-```Python
-def dynamic_folder():
-    return jsonify({
-        "success": True,
-        "data": [
-            {
-                "name": "Button 1",
-                "command": "/example"
-            }
-        ]
-    })
-```
-
-These endpoints are commonly used for:
-
-* dynamic devices
-* media lists
-* server lists
-* scene-like systems
-* generated actions
-* live application data
+A route can build a temporary page of buttons, such as a list of scenes or
+devices. [Dynamic Folders](dynamic-folders.md) describes the data it returns and
+how a button opens it.
 
 * * *
 
