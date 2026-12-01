@@ -559,30 +559,36 @@ def rollback_plugin(plugin_name):
         }
     
 def uninstall_plugin(plugin_name):
+    """Remove an installed .deck plugin. Plugin folders are never deleted:
+    in root-plugins (dev) mode they are the plugin's source code."""
     try:
+        if get_settings("neodeck", "use_root_plugins"):
+            return {
+                "success": False,
+                "plugin_name": plugin_name,
+                "message": (
+                    "Uninstall is disabled while 'use_root_plugins' is on, to "
+                    "protect plugin source folders. Move the folder out of "
+                    "'plugins' to remove it."
+                ),
+            }
+
         removed_files = []
 
         # -----------------------------
         # Remove .deck files + backups
         # -----------------------------
         for entry in os.listdir(PLUGINS_PATH):
-            sanitized = re.sub(
-                r"[^A-Za-z0-9_]",
-                "_",
-                entry[:-5] if entry.endswith(".deck") else entry
-            )
-
-            if sanitized != plugin_name:
-                continue
-
             full_path = os.path.join(PLUGINS_PATH, entry)
 
-            try:
-                if os.path.isfile(full_path):
-                    os.remove(full_path)
-                else:
-                    shutil.rmtree(full_path, ignore_errors=True)
+            if not entry.endswith(".deck") or not os.path.isfile(full_path):
+                continue
 
+            if re.sub(r"[^A-Za-z0-9_]", "_", entry[:-5]) != plugin_name:
+                continue
+
+            try:
+                os.remove(full_path)
                 removed_files.append(full_path)
                 log.info(f"Removed plugin file: {full_path}")
 
@@ -593,7 +599,7 @@ def uninstall_plugin(plugin_name):
         # Remove backups
         # -----------------------------
         for entry in os.listdir(PLUGINS_PATH):
-            if entry.startswith(plugin_name) and ".backup" in entry:
+            if entry.startswith(f"{plugin_name}.backup."):
                 backup_path = os.path.join(PLUGINS_PATH, entry)
 
                 try:
