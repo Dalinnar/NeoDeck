@@ -1,12 +1,12 @@
 """Routes for file I/O: uploads, deletions, static/temp file serving, and
 the native file/folder picker dialogs."""
 import os
-import re
 
 from flask import Blueprint, current_app, jsonify, make_response, request, send_file, send_from_directory
 
 from app.utils.languages import text
 from app.utils.logger import log
+from app.utils.uploads import UPLOAD_DIR, upload_name
 
 from .dialogs import select_file, select_folder
 
@@ -21,12 +21,12 @@ def upload_file():
 
     uploaded_file = request.files["file"]
 
-    file_name = re.sub(r"[^\w\-_\.]", "_", os.path.splitext(uploaded_file.filename)[0]).lower()
+    saved_name = upload_name(uploaded_file.filename)
+    file_name = os.path.splitext(saved_name)[0]
 
-    save_dir = ".config/user_uploads"
-    os.makedirs(save_dir, exist_ok=True)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-    save_path = os.path.join(save_dir, f"{file_name}{os.path.splitext(uploaded_file.filename)[1]}")
+    save_path = os.path.join(UPLOAD_DIR, saved_name)
     uploaded_file.save(save_path)
 
     log.success(f"File '{uploaded_file.filename}' uploaded successfully as '{file_name}'")

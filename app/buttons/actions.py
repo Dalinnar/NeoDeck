@@ -52,12 +52,41 @@ def killtask(message):
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
 
-def restarttask(message):
-        exe = message.replace("/restart", "")
-        if not "." in exe:
-            exe += ".exe"
-            subprocess.Popen(f"taskkill /f /im {exe}", shell=True)
-            subprocess.Popen(f"start {exe}", shell=True)
+def restarttask(path):
+    """Close a program and start it again. `path` is its .exe, or just the
+    process name."""
+    target = path.strip().strip('"')
+    if not target:
+        raise ValueError("No program given to restart")
+    image_name = os.path.basename(target)
+    if "." not in image_name:
+        image_name += ".exe"
+
+    if os.path.dirname(target):
+        # checked first: closing a program that can't be started again is worse
+        if not os.path.isfile(target):
+            raise FileNotFoundError(f"Path does not exist: {target}")
+    else:
+        target = _running_path(image_name) or image_name
+
+    # waits, so that the new instance can't be closed as well
+    result = subprocess.run(
+        ["taskkill", "/f", "/im", image_name],
+        capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    if result.returncode not in (0, 128):  # 128: it was not running
+        raise RuntimeError(f"Could not close {image_name}")
+
+    os.startfile(target, cwd=os.path.dirname(target) or None)
+
+
+def _running_path(image_name):
+    for process in psutil.process_iter(["name", "exe"]):
+        name, exe = process.info["name"], process.info["exe"]
+        if exe and name and name.lower() == image_name.lower():
+            return exe
+    return None
+
 
 def adjust_app_volume(message):
     """'/appvolume set 50 app.exe', '/appvolume +10 app.exe' or '-10'."""

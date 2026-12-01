@@ -25,7 +25,7 @@ def write_text(text=""):
              image="write.png", image_size="75%")
 def write_text_and_send(text=""):
     keyboard.write(text)
-    keyboard.press("ENTER")
+    keyboard.send("enter")  # presses and releases
 
 
 @core.action("/speechrecognition", category="Text", name="Speech recognition",

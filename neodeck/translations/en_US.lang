@@ -335,6 +335,7 @@ confirm_delete_image=Delete this image?
 OPT_AUTO_EXIT_HELP=Closes the folder this button opens after you press something in it.
 OPT_HOLD_CONFIRM_HELP=The button only runs after being held down for a moment.
 ERROR_REQUIRED=Fill in the highlighted field.
+ERROR_UPLOAD=The file could not be uploaded.
 ERROR_EMPTY_ACTIONS=Choose at least one action.
 BROWSE=Browse
 MACRO_RECORD=Click to record a shortcut...

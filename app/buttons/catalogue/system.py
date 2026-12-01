@@ -158,7 +158,7 @@ def kill_task(file_path=""):
 @core.action("/restart", category="System", name="Restart a task",
              inputs=[SystemFile("file_path", file_type=".exe")])
 def restart_task(file_path=""):
-    actions.restarttask(f"/restart {file_path}".rstrip())
+    actions.restarttask(file_path)
 
 
 # ---- code

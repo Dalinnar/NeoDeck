@@ -220,19 +220,27 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
     }
 
     // ---- save
-    const save = () => {
+    const showProblem = (problem) => {
+        error.textContent = problem.message;
+        tabs.show("action");
+        problem.field?.classList.add("invalid");
+        problem.field?.focus();
+    };
+
+    const save = async () => {
         // Untouched inputs keep the saved command exactly as it was.
         const keep = saved && !inputsChanged() ? saved : null;
         const problem = findProblem(dialog, kind, template, keep);
 
         dialog.querySelectorAll(".invalid").forEach(e => e.classList.remove("invalid"));
-        error.textContent = problem?.message || "";
-        if (problem) {
-            tabs.show("action");
-            problem.field?.classList.add("invalid");
-            problem.field?.focus();
-            return;
-        }
+        error.textContent = "";
+        if (problem) return showProblem(problem);
+
+        submit.disabled = true;
+        const failed = await uploadChosenFiles(root);
+        submit.disabled = false;
+        if (!dialog.open || !root.isConnected) return; // cancelled meanwhile
+        if (failed) return showProblem({ message: getTranslation("ERROR_UPLOAD"), field: failed });
 
         const place = [template, folderName, folderData, column, row];
         if (!saved) {
@@ -248,9 +256,10 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
         dialog.close();
     };
 
+    const submit = createActionButton("submit_button", getTranslation("save"), save);
     footer.append(
         createActionButton("cancel_button", getTranslation("CANCEL"), () => dialog.close()),
-        createActionButton("submit_button", getTranslation("save"), save));
+        submit);
 
     window.dialogopen = true;
     if (kind === "multiaction") {

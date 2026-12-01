@@ -37,13 +37,6 @@ async function buildButton(button_data, folder_name, folder_data, column, row, c
 
     applyButtonOptions(obj);
 
-    await Promise.all(Object.values(inputs).map(async (input) => {
-        if (input.type === "file" && input.files.length > 0) {
-            const fileData = await handleFileUpload(input.files[0]);
-            obj.command = obj.command.replace(new RegExp(`{${input.name}}`, 'g'), fileData?.file_path || "");
-        }
-    }));
-
     folder_data.buttons.push(obj);
 
     try {
@@ -95,30 +88,15 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
             let input = inputs_container.querySelector(`[name="${variable}"]`);
             if (!input) input = inputs_container.querySelector(`#${action}_${variable}`);
             if (!input && inputs[`global_${variable}`]) input = inputs[`global_${variable}`];
-            if (input) command = command.replace(new RegExp(`{${variable}}`, 'g'), input.value);
+            if (!input) return;
+            const value = input.type === "file" ? inputValue(input) : input.value;
+            if (value !== null) command = command.replace(new RegExp(`{${variable}}`, 'g'), value);
         });
 
         obj[action] = command;
     });
 
     if (!hasConfiguredAction) return;
-
-    await Promise.all(Object.values(inputs).map(async (input) => {
-        if (input.type === "file" && input.files.length > 0) {
-            try {
-                const fileData = await handleFileUpload(input.files[0]);
-                if (fileData && fileData.file_path) {
-                    Object.keys(obj).forEach(key => {
-                        if (typeof obj[key] === 'string') {
-                            obj[key] = obj[key].replace(new RegExp(`{${input.name.replace('global_', '')}}`, 'g'), fileData.file_path);
-                        }
-                    });
-                }
-            } catch (error) {
-                console.error(`Error uploading file for ${input.name}:`, error);
-            }
-        }
-    }));
 
     button_data.actions.forEach(action => {
         if (obj[action] && obj[action].startsWith("!")) {

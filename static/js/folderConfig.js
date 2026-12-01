@@ -436,7 +436,7 @@ function save_new_folder() {
     };
     
     // Handle file upload and folder creation
-    handleFileUpload(inputFile)
+    uploadFolderBackground(inputFile)
       .then(filePath => {
         if (filePath) {
           folderData[title].background_img = filePath;
@@ -469,8 +469,9 @@ function save_new_folder() {
     return true;
   }
   
-  // Handle file upload
-  function handleFileUpload(file) {
+  // Upload the background picture of a new folder. Not named handleFileUpload:
+  // that global returns the server's whole reply and other scripts rely on it.
+  function uploadFolderBackground(file) {
     if (!file) return Promise.resolve(null);
     
     const formData = new FormData();

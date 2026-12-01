@@ -334,6 +334,7 @@ confirm_delete_image=¿Eliminar esta imagen?
 OPT_AUTO_EXIT_HELP=Cierra la carpeta que abre este botón después de pulsar algo en ella.
 OPT_HOLD_CONFIRM_HELP=El botón solo se ejecuta tras mantenerlo pulsado un momento.
 ERROR_REQUIRED=Rellena el campo marcado.
+ERROR_UPLOAD=No se pudo subir el archivo.
 ERROR_EMPTY_ACTIONS=Elige al menos una acción.
 BROWSE=Examinar
 MACRO_RECORD=Haz clic para grabar un atajo...

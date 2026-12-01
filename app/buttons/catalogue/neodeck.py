@@ -18,7 +18,8 @@ core.frontend("$folder('{folder_path}')", category="Neodeck", name="Open a folde
 @core.action("/open-config", category="Neodeck", name="Config",
              image="settings2.png", image_size="70%")
 def open_config():
-    """Does nothing yet."""
+    # send_command() in the browser goes to this page
+    return {"success": True, "redirect": "/settings"}
 
 
 core.frontend("#scrollpad", category="remote_inputs", name="trackpad",

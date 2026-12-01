@@ -43,7 +43,8 @@ function folder(PageName) {
   return PageName ? deckNav.openPage(PageName) : deckNav.back();
 }
 
-// Runs a server command and tells whether it succeeded.
+// Runs a server command and tells whether it succeeded. A reply with a
+// "redirect" path sends this device to that page of NeoDeck.
 async function send_command(message) {
   try {
     const response = await fetch("/data/send", {
@@ -53,6 +54,7 @@ async function send_command(message) {
     });
     const data = await response.json();
     if (data.success === false) console.error("Command failed:", data.message);
+    else if (/^\/(?!\/)/.test(data.redirect ?? "")) window.location.assign(data.redirect);
     return response.ok && data.success !== false;
   } catch (error) {
     console.error("Command failed:", error);

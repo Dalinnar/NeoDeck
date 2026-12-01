@@ -1,7 +1,9 @@
+import os
 import threading
 from subprocess import Popen
 from sys import platform
 from app.utils.logger import log
+from app.utils.uploads import resolve_upload
 
 from . import python_code
 from . import batch_code
@@ -14,22 +16,14 @@ def python(message):
     global threads
     
     if "type:uploaded_file" in message:
-        message = message.replace("C:\\fakepath\\", "").replace("/exec ", "").replace("type:uploaded_file", "").strip()
-        if all(
-            substring not in message
-            for substring in [
-                ":",
-                ".config/user_uploads/",
-                ".config\\user_uploads\\",
-            ]
-        ):
-            # if it is stored directly in .config/user_uploads and not in C:\example
-            python_file = f".config/user_uploads/{message}"
-            log.debug(f"Message: {message}, Python file: {python_file}")
-            
-            threads.append(threading.Thread(target=python_code.execute, args=(python_file,), daemon=True))
-            threads[-1].start()
-            
+        python_file = resolve_upload(
+            message.replace("/exec ", "").replace("type:uploaded_file", ""))
+        if not os.path.isfile(python_file):
+            raise FileNotFoundError(f"No uploaded file at '{python_file}'")
+
+        threads.append(threading.Thread(target=python_code.execute, args=(python_file,), daemon=True))
+        threads[-1].start()
+
     elif "type:file_path" in message:
         python_file = message.replace("/exec ", "").replace("type:file_path", "").strip()
         
