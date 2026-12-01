@@ -1,6 +1,5 @@
 // multiaction_shared.js
-// The multi-action editor used by both setup_multiaction (create) and
-// setup_multiaction_edit (edit).
+// The multi-action editor shown in the Action tab of the button dialog.
 
 function createDragHandlers(dropzone) {
     let draggedContainer = null;

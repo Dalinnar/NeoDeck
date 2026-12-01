@@ -25,6 +25,7 @@
   <script src="/static/js/button_builder.js"></script>
   <script src="/static/js/button_editor.js"></script>
   <script src="/static/js/button_generator.js"></script>
+  <script src="/static/js/button_dialog.js"></script>
 
   <script src="/static/js/default_functions.js"></script>
   <script src="/static/js/deck_nav.js"></script>
@@ -467,20 +468,16 @@
           return;
         }
 
-        const originalButtonData = window.buttonData[constructor_id];
-
-        // Open the dialog in edit mode
-        const modal = document.getElementById("button_creator_dialog");
-
-        if (originalButtonData.command == "__multiaction__") {
-          modal.show();
-          window.dialogopen = true;
-          setup_multiaction_edit(originalButtonData, folder_name, folder_data, Number(col), Number(row), savedButton, buttonIndex);
-        } else {
-          modal.showModal();
-          window.dialogopen = true;
-          setup_regular_edit(originalButtonData, folder_name, folder_data, col, row, savedButton, buttonIndex);
-        }
+        openButtonDialog({
+          template: window.buttonData[constructor_id],
+          folderName: folder_name,
+          folderData: folder_data,
+          column: Number(col),
+          row: Number(row),
+          constructorId: constructor_id,
+          saved: savedButton,
+          index: buttonIndex,
+        });
       }
     </script>
 
@@ -515,6 +512,7 @@
       document.addEventListener("dragover", (e) => e.preventDefault());
 
       document.addEventListener("drop", (e) => {
+        if (e.target.matches?.('input[type="file"]')) return; // dropping a file on a field
         e.preventDefault(); // never let the browser navigate to dropped text
         if (!e.target.closest?.(".buttons-container") || deckNav.isDynamic()) return;
 

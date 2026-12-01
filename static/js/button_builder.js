@@ -4,13 +4,6 @@ async function buildButton(button_data, folder_name, folder_data, column, row, c
     const dialog = document.getElementById("button_creator_dialog");
     const inputs = Object.fromEntries([...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input]));
 
-    const requiredInputs = Object.entries(inputs).filter(([name, input]) => input.required && !input.value);
-    if (requiredInputs.length > 0) {
-        const missingInputs = requiredInputs.map(([name, input]) => input.placeholder || name).join(", ");
-        alert(`Please fill in the following required inputs: ${missingInputs}`);
-        return;
-    }
-
     const replacePlaceholders = createReplacer(inputs, false);
 
     const obj = {
@@ -65,13 +58,6 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
     const dialog = document.getElementById("button_creator_dialog");
     const inputs = Object.fromEntries([...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input]));
 
-    const requiredInputs = Object.entries(inputs).filter(([name, input]) => input.required && !input.value);
-    if (requiredInputs.length > 0) {
-        const missingInputs = requiredInputs.map(([name, input]) => input.placeholder || name).join(", ");
-        alert(`Please fill in the following required inputs: ${missingInputs}`);
-        return;
-    }
-
     const replacePlaceholders = createReplacer(inputs, true);
 
     const obj = {
@@ -115,10 +101,7 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
         obj[action] = command;
     });
 
-    if (!hasConfiguredAction) {
-        alert("Cannot save an empty button. Please configure at least one action.");
-        return;
-    }
+    if (!hasConfiguredAction) return;
 
     await Promise.all(Object.values(inputs).map(async (input) => {
         if (input.type === "file" && input.files.length > 0) {
@@ -160,18 +143,14 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
     }
 }
 
-// Resolves to false, leaving the dialog open, when a sequence is empty.
-async function buildMultiactionButton(button_data, folder_name, folder_data, column, row, constructor_id) {
+function buildMultiactionButton(button_data, folder_name, folder_data, column, row, constructor_id) {
     const dialog = document.getElementById("button_creator_dialog");
     const inputs = Object.fromEntries(
         [...dialog.querySelectorAll("[name]:not([disabled])")].map(input => [input.name, input])
     );
 
     const sequences = dialog.querySelector(".multiaction_editor").collect();
-    if (!sequences) {
-        alert(getTranslation("MULTI_EMPTY"));
-        return false;
-    }
+    if (!sequences) return;
 
     const obj = {
         command: "__multiaction__",
@@ -198,5 +177,4 @@ async function buildMultiactionButton(button_data, folder_name, folder_data, col
     uploadFolderData(folder_name, folder_data)
         .then(result => deckNav.showPage(folder_name, result.folder))
         .catch(error => console.error("Error saving multi-action:", error));
-    return true;
 }

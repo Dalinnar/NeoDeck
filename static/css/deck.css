@@ -353,37 +353,36 @@ body {
 ========================= */
 
 .button_template {
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    overflow: hidden;
-    width: 20%;
-    align-self: center;
-    aspect-ratio: 1 / 1;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
-    margin: 8px;
-    box-shadow: var(--shadow-md);
-    position: relative;
+    display: flex;
     align-items: center;
     justify-content: center;
-    transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
-}
-
-.button_template:hover {
-    border-color: var(--border-hover);
-    box-shadow: var(--shadow-lg);
-    transform: translateY(-2px);
+    flex-shrink: 0;
+    width: 160px;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    cursor: pointer;
 }
 
 .button_template img {
-    aspect-ratio: inherit;
+    position: absolute;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
     border-radius: inherit;
     user-select: none;
     pointer-events: none;
 }
 
+.button_template img[hidden] {
+    display: none;
+}
+
 .button_text_div {
+    z-index: 2;
+    max-width: 92%;
     position: absolute;
     display: flex;
     justify-content: center;
@@ -416,41 +415,203 @@ body {
 ========================= */
 
 #button_creator_dialog {
-    position: absolute;
-    left: 33%;
-    top: 50%;
-    z-index: 3;
-    transform: translate(-50%, -50%);
-    min-height: 50vh;
-    max-height: 90vh;
-    min-width: 50vw;
-    max-width: 90vw;
-    overflow-y: scroll;
+    position: fixed;
+    inset: 0;
+    z-index: 1000; /* above GridStack's resize handles */
+    width: min(860px, 96vw);
+    height: min(600px, 94vh);
+    max-width: 96vw;
+    max-height: 94vh;
+    margin: auto;
+    overflow: hidden;
+    color: var(--text-primary);
     background-color: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-hover);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
 }
 
-#button_creator_dialog:open {
+#button_creator_dialog::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+/* over the deck, leaving the menu free to drag from */
+#button_creator_dialog.beside_menu {
+    right: auto;
+    left: 12px;
+    width: min(860px, calc(var(--space) - 24px));
+}
+
+#button_creator_dialog[open] {
     display: flex;
     flex-direction: column;
 }
 
-#button_creator_dialog>svg:first-of-type {
-    box-sizing: content-box;
+.dialog_frame {
     display: flex;
-    padding: 10px;
-    width: 30px;
-    height: 30px;
-    color: var(--text-muted);
-    margin-left: auto;
-    cursor: pointer;
-    transition: color 0.2s;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
 }
 
-#button_creator_dialog>svg:first-of-type:hover {
+.dialog_header,
+.dialog_footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+}
+
+.dialog_header {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+}
+
+.dialog_title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.dialog_subtitle {
+    margin-left: 8px;
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.dialog_subtitle::before {
+    content: "· ";
+}
+
+.dialog_close {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.dialog_close:hover {
     color: var(--text-primary);
+    background: var(--surface-3);
+}
+
+.dialog_body {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+}
+
+.dialog_preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+    border-right: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.18);
+}
+
+.preview_states,
+.dialog_tabs {
+    display: flex;
+    gap: 4px;
+}
+
+.preview_states {
+    padding: 3px;
+    background: var(--surface-2);
+    border-radius: var(--radius-pill);
+}
+
+.preview_state,
+.dialog_tab {
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.preview_state {
+    padding: 5px 16px;
+    border-radius: var(--radius-pill);
+}
+
+.preview_state.active {
+    color: white;
+    background: var(--accent);
+}
+
+.dialog_main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.dialog_tabs {
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.dialog_tab {
+    padding: 11px 12px 9px;
+    border-bottom: 2px solid transparent;
+}
+
+.dialog_tab.active {
+    color: var(--text-primary);
+    border-bottom-color: var(--accent);
+}
+
+.dialog_footer {
+    justify-content: flex-end;
+    border-top: 1px solid var(--border);
+}
+
+.dialog_error {
+    margin-right: auto;
+    color: var(--red);
+    font-size: 0.85rem;
+}
+
+.cancel_button,
+.secondary_button,
+.submit_button,
+.add_delay_button {
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.cancel_button,
+.secondary_button {
+    color: var(--text-primary);
+    background: var(--surface-2);
+    border: 1px solid var(--border-hover);
+}
+
+.cancel_button:hover,
+.secondary_button:hover {
+    background: var(--surface-3);
+}
+
+.submit_button {
+    min-width: 110px;
+    color: white;
+    background: var(--accent);
+    border: none;
+    font-weight: 600;
+    box-shadow: var(--shadow-accent);
+}
+
+.submit_button:hover {
+    background: var(--accent-hover);
 }
 
 /* =========================
@@ -458,25 +619,14 @@ body {
 ========================= */
 
 .dialog_content {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding: 16px;
-    gap: 4px;
 }
 
 .dialog_content * {
     font-size: 0.88rem;
-}
-
-.dialog_content label {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    font-family: "DM Mono", monospace;
-    margin: 12px 0 4px;
-    display: block;
 }
 
 .dialog_content div {
@@ -484,61 +634,217 @@ body {
     flex-direction: column;
 }
 
+.dialog_content label {
+    display: block;
+    margin: 0 0 5px;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.dialog_content .tab_panel > * + *,
+.dialog_content .appearance_fields > * + *,
+.dialog_content .on_appearance_fields > * + *,
+.dialog_content .command_inputs .input-container + .input-container {
+    margin-top: 14px;
+}
+
+.dialog_content .on_appearance {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.dialog_content .on_appearance_fields {
+    margin-top: 14px;
+}
+
 .dialog_content select,
-.dialog_content input {
-    background-color: var(--surface-2);
+.dialog_content textarea,
+.dialog_content input:not([type="color"]):not([type="checkbox"]):not([type="range"]) {
+    width: 100%;
+    padding: 9px 10px;
     color: var(--text-primary);
-    outline: none;
-    border: 1px solid var(--border);
+    background-color: var(--surface-2);
+    border: 1px solid var(--border-hover);
     border-radius: var(--radius-sm);
-    padding: 8px 10px;
-    font-size: 0.88rem;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+}
+
+.dialog_content textarea {
+    resize: vertical;
+    user-select: text;
 }
 
 .dialog_content select:focus,
-.dialog_content input:focus {
+.dialog_content textarea:focus,
+.dialog_content input:focus-visible {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
-.dialog_content .submit_button {
-    background-color: var(--accent);
-    margin-top: 16px;
-    color: white;
-    border: none;
-    outline: none;
-    width: 80%;
-    align-self: center;
-    padding: 10px 16px;
-    border-radius: var(--radius-md);
-    font-weight: 600;
-    font-size: 0.88rem;
+.dialog_content .invalid {
+    border-color: var(--red) !important;
+    box-shadow: 0 0 0 3px var(--red-dim);
+}
+
+/* a file field is a place to click or drop on */
+.dialog_content input[type="file"] {
+    padding: 18px 12px !important;
+    border-style: dashed !important;
     cursor: pointer;
-    transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
-    box-shadow: var(--shadow-accent);
 }
 
-.dialog_content .submit_button:hover {
-    background-color: var(--accent-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 24px var(--accent-glow);
+.dialog_content input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    padding: 6px 12px;
+    color: var(--text-primary);
+    background: var(--surface-3);
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
 }
 
-.dialog_content .submit_button:active {
-    transform: translateY(0);
+.dialog_content .input_help {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+}
+
+.dialog_content .checkbox_row {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+}
+
+.dialog_content .checkbox_row label {
+    margin: 0;
+}
+
+/* switches */
+.dialog_content input[type="checkbox"] {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    background: var(--surface-4);
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.dialog_content input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.15s;
+}
+
+.dialog_content input[type="checkbox"]:checked {
+    background: var(--accent);
+}
+
+.dialog_content input[type="checkbox"]:checked::after {
+    transform: translateX(16px);
+}
+
+.dialog_content input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+}
+
+.dialog_content .button_options > * + * {
+    margin-top: 16px;
+}
+
+.dialog_content .option_text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dialog_content .option_title {
+    color: var(--text-primary);
+}
+
+.dialog_content .option_help {
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+}
+
+.dialog_content .color_pair {
+    flex-direction: row;
+    gap: 28px;
+}
+
+.dialog_content .color_presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.color_preset {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.color_preset:hover {
+    outline: 2px solid var(--accent);
+}
+
+.dialog_content .image_picker {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.dialog_content .range_row {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.range_row input {
+    flex: 1;
+    accent-color: var(--accent);
+}
+
+.range_row output {
+    min-width: 42px;
+    text-align: right;
+    color: var(--text-secondary);
+}
+
+/* narrow screens: the preview moves above the fields */
+@media (max-width: 700px) {
+    .dialog_body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .dialog_preview {
+        flex-direction: row;
+        padding: 10px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .dialog_preview .button_template {
+        width: 92px;
+    }
 }
 
 /* =========================
-   PERSONALIZATION SETTINGS
+   COLOR INPUTS
 ========================= */
-
-.personalization_settings {
-    display: flex;
-    flex-direction: row !important;
-    gap: 10px;
-    align-items: center;
-}
 
 input[type="color"] {
     width: 40px;
@@ -554,8 +860,49 @@ input[type="color"] {
    IMAGE DIALOG
 ========================= */
 
+.image-dialog .hidden {
+    display: none;
+}
+
+.gallery_header,
+.gallery_link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.gallery_search,
+.gallery_link input {
+    flex: 1;
+    padding: 9px 10px;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-sm);
+    outline: none;
+}
+
+.gallery-image-container {
+    position: relative;
+    cursor: pointer;
+}
+
+.gallery-image-container .delete-button {
+    position: absolute;
+    top: 5%;
+    right: 5%;
+    color: var(--red);
+    background: rgba(0, 0, 0, 0.65);
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+}
+
 .image-dialog {
-    width: 80%;
+    width: min(900px, 92vw);
     padding: 16px;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -1731,7 +2078,7 @@ input[type="color"] {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     cursor: pointer;
 }
 

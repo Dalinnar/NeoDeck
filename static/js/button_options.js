@@ -1,89 +1,109 @@
 // button_options.js
-// Behaviour options in the create/edit dialog, plus helpers to show a saved
-// command in the dialog's inputs without losing it.
+// Behaviour and "when on" options of the button dialog, plus helpers to show a
+// saved command in the dialog's inputs without losing it.
 
-// None of these controls has a `name`: the builders treat named controls as
-// command placeholders.
+// A labelled row of the dialog. `data-option` marks the controls read by
+// applyButtonOptions; none of them has a `name`, because the builders treat
+// named controls as command placeholders.
+function createField(labelKey, ...controls) {
+    const field = createElement("div", "dialog_field");
+    field.appendChild(createElement("label", "", getTranslation(labelKey)));
+    field.append(...controls);
+    return field;
+}
+
+function createSwitch(option, labelKey, checked, helpKey) {
+    const row = createElement("label", "option_row");
+    const input = createElement("input", "switch");
+    input.type = "checkbox";
+    input.dataset.option = option;
+    input.checked = Boolean(checked);
+
+    const text = createElement("span", "option_text");
+    text.appendChild(createElement("span", "option_title", getTranslation(labelKey)));
+    if (helpKey) text.appendChild(createElement("span", "option_help", getTranslation(helpKey)));
+
+    row.append(input, text);
+    return row;
+}
+
+// A picture with buttons to choose or remove it.
+function createImagePicker(image) {
+    const element = createElement("div", "image_picker");
+    const choose = () => open_image_gallery(image);
+    image.addEventListener("click", choose);
+    element.append(
+        image,
+        createActionButton("secondary_button", getTranslation("IMAGE_CHANGE"), choose),
+        createActionButton("secondary_button", getTranslation("IMAGE_REMOVE"),
+            () => image.src = "/static/img/empty_img.png"));
+    return element;
+}
+
+// Returns {behaviour, onAppearance}; either is null if it does not apply.
 function createButtonOptions(template, savedButton) {
     // A new button starts with the look its catalogue entry suggests.
     const saved = savedButton ?? { on_appearance: template.on_appearance };
     const command = template.command || "";
     const isMultiaction = command === "__multiaction__";
 
-    const element = document.createElement("div");
-    element.classList.add("button_options");
-
-    const addCheckbox = (parent, option, labelKey, checked) => {
-        const label = document.createElement("label");
-        label.classList.add("option_row");
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.dataset.option = option;
-        input.checked = Boolean(checked);
-        const text = document.createElement("span");
-        text.textContent = getTranslation(labelKey);
-        label.append(input, text);
-        parent.appendChild(label);
-        return input;
-    };
-
+    const behaviour = createElement("div", "button_options");
     if (command.startsWith("$")) {
-        addCheckbox(element, "auto_exit", "OPT_AUTO_EXIT", saved.auto_exit);
+        behaviour.appendChild(createSwitch("auto_exit", "OPT_AUTO_EXIT",
+            saved.auto_exit, "OPT_AUTO_EXIT_HELP"));
     }
     if (command.startsWith("/") || isMultiaction) {
-        addCheckbox(element, "hold_to_confirm", "OPT_HOLD_CONFIRM", saved.hold_to_confirm);
+        behaviour.appendChild(createSwitch("hold_to_confirm", "OPT_HOLD_CONFIRM",
+            saved.hold_to_confirm, "OPT_HOLD_CONFIRM_HELP"));
     }
 
     // For multi-actions this applies while the second sequence is next.
+    let onAppearance = null;
     if (template.toggleable || isMultiaction) {
         const on = saved.on_appearance;
-        const enabled = addCheckbox(element, "on_appearance",
+        onAppearance = createElement("div", "on_appearance");
+        const enabled = createSwitch("on_appearance",
             isMultiaction ? "OPT_ON_APPEARANCE_MULTI" : "OPT_ON_APPEARANCE", on);
 
-        const fields = document.createElement("div");
-        fields.classList.add("on_appearance_fields");
+        const fields = createElement("div", "on_appearance_fields");
 
-        const addField = (option, labelKey, control) => {
-            const label = document.createElement("label");
-            label.textContent = getTranslation(labelKey);
-            control.dataset.option = option;
-            fields.append(label, control);
-        };
-
-        const text = document.createElement("input");
+        const text = createElement("input");
         text.type = "text";
         text.value = on?.text || "";
-        addField("on_text", "OPT_ON_TEXT", text);
+        text.dataset.option = "on_text";
 
-        const background = document.createElement("input");
-        background.type = "color";
-        background.value = on?.background_color || "#1a6b2e";
-        addField("on_background", "OPT_ON_BACKGROUND", background);
+        const color = (option, value) => {
+            const input = createElement("input");
+            input.type = "color";
+            input.value = value;
+            input.dataset.option = option;
+            return input;
+        };
+        const colors = createElement("div", "color_pair");
+        colors.append(
+            createField("OPT_ON_BACKGROUND", color("on_background", on?.background_color || "#1a6b2e")),
+            createField("OPT_ON_TEXT_COLOR",
+                color("on_text_color", on?.text_color || saved.text_color || "#ffffff")));
 
-        const textColor = document.createElement("input");
-        textColor.type = "color";
-        textColor.value = on?.text_color || saved.text_color || "#ffffff";
-        addField("on_text_color", "OPT_ON_TEXT_COLOR", textColor);
-
-        const image = document.createElement("img");
-        image.classList.add("on_image_preview");
+        const image = createElement("img", "on_image_preview");
+        image.dataset.option = "on_image";
         image.src = on?.image || "/static/img/empty_img.png";
-        image.addEventListener("click", () => open_image_gallery(image));
-        addField("on_image", "OPT_ON_IMAGE", image);
 
-        const sync = () => fields.classList.toggle("hidden", !enabled.checked);
-        enabled.addEventListener("change", sync);
+        fields.append(createField("OPT_ON_TEXT", text), colors,
+            createField("OPT_ON_IMAGE", createImagePicker(image)));
+
+        const toggle = enabled.querySelector("input");
+        const sync = () => fields.classList.toggle("hidden", !toggle.checked);
+        toggle.addEventListener("change", sync);
         sync();
-        element.appendChild(fields);
+        onAppearance.append(enabled, fields);
     }
 
-    return element;
+    return { behaviour: behaviour.childElementCount ? behaviour : null, onAppearance };
 }
 
 function applyButtonOptions(obj) {
-    const options = document.querySelector("#button_creator_dialog .button_options");
-    if (!options) return obj;
-    const get = (option) => options.querySelector(`[data-option="${option}"]`);
+    const get = (option) => document.querySelector(`#button_creator_dialog [data-option="${option}"]`);
 
     if (get("auto_exit")?.checked) obj.auto_exit = true;
     if (get("hold_to_confirm")?.checked) obj.hold_to_confirm = true;

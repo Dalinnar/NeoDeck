@@ -1,5 +1,28 @@
 // input_factory.js
 
+const humanize = (name) => {
+    const words = String(name).replace(/[_-]+/g, " ").trim();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+// The first readable label available, never a raw translation key.
+function inputLabel(input) {
+    const find = (value) => value && translations[`input_label__${value.replace(/\s+/g, "_")}`];
+    const isKey = (value) => /^(input_label__|ACTION_)|_input\d+$/.test(value);
+    const own = input.label && !isKey(input.label) ? input.label : null;
+    return find(own) || own || find(input.name) || humanize(input.name);
+}
+
+// Optional explanation under a field, from "input_help__<name>".
+function appendHelp(container, input) {
+    const help = translations[`input_help__${input.name}`];
+    if (!help) return;
+    const element = document.createElement("small");
+    element.classList.add("input_help");
+    element.textContent = help;
+    container.appendChild(element);
+}
+
 const createInputField = (input) => {
     if (input.TYPE === "sys folder" || input.TYPE === "sys file") {
         return createSysInputField(input);
@@ -13,7 +36,7 @@ const createInputField = (input) => {
     if (!input.name) alert("Input name is undefined");
 
     const label = document.createElement("label");
-    label.textContent = getTranslation(`input_label__${(input.label || input.name).replace(/\s+/g, "_")}`);
+    label.textContent = inputLabel(input);
 
     const _input = document.createElement(element);
     _input.name = input.name;
@@ -23,6 +46,9 @@ const createInputField = (input) => {
     if (input.required) _input.required = true;
     if (element === "input" && type) _input.setAttribute("type", type);
     if (input.id) _input.id = input.id;
+    if (input.placeholder) _input.setAttribute("placeholder", input.placeholder);
+    if (type === "file" && input.file_type) _input.accept = input.file_type;
+    if (element === "textarea") _input.rows = 3;
     if (element === "select") setupSelectInput(_input, input);
     if (element === "input" && type === "checkbox") setupCheckboxInput(_input, input);
 
@@ -37,23 +63,17 @@ const createInputField = (input) => {
 
     container.appendChild(label);
     container.appendChild(_input);
-    setup_input(_input);
+    if (type === "checkbox") container.classList.add("checkbox_row");
+    appendHelp(container, input);
     return container;
 };
-
-function setup_input(input) {
-    if (input.type === "checkbox") {
-        input.parentElement.style.flexDirection = "row-reverse";
-        input.parentElement.style.justifyContent = "start";
-    }
-}
 
 const createSysInputField = (input) => {
     const container = document.createElement("div");
     container.classList.add("input-container");
 
     const label = document.createElement("label");
-    label.textContent = getTranslation(`input_label__${(input.label || input.name).replace(/\s+/g, "_")}`);
+    label.textContent = inputLabel(input);
 
     const inputWrapper = document.createElement("div");
     inputWrapper.classList.add("sys-input-wrapper");
@@ -65,12 +85,13 @@ const createSysInputField = (input) => {
     _input.readOnly = true;
     _input.style.flexGrow = "1";
     if (input.id) _input.id = input.id;
+    if (input.required) _input.required = true;
+    _input.placeholder = input.placeholder || "";
 
     const browseButton = document.createElement("button");
-    browseButton.textContent = "...";
+    browseButton.textContent = getTranslation("BROWSE");
     browseButton.type = "button";
     browseButton.classList.add("browse-button");
-    browseButton.style.width = "30px";
 
     browseButton.addEventListener("click", async () => {
         try {
@@ -102,7 +123,7 @@ const createMacroInput = (input) => {
     container.classList.add("input-container");
 
     const label = document.createElement("label");
-    label.textContent = getTranslation(`input_label__${(input.label || input.name).replace(/\s+/g, "_")}`);
+    label.textContent = inputLabel(input);
 
     const hiddenInput = document.createElement("textarea");
     hiddenInput.name = input.name;
@@ -114,7 +135,7 @@ const createMacroInput = (input) => {
     macroDisplay.setAttribute("tabindex", "0");
 
     const placeholder = document.createElement("span");
-    placeholder.textContent = "Click to record shortcut...";
+    placeholder.textContent = getTranslation("MACRO_RECORD");
     placeholder.classList.add("macro-placeholder");
     macroDisplay.appendChild(placeholder);
 
@@ -236,7 +257,7 @@ const createMacroInput = (input) => {
         }
         if (isRecording) {
             const indicator = document.createElement("span");
-            indicator.textContent = "● Recording...";
+            indicator.textContent = `● ${getTranslation("MACRO_RECORDING")}`;
             indicator.classList.add("macro-recording-indicator");
             macroDisplay.appendChild(indicator);
             macroDisplay.classList.add("macro-recorder--recording");
@@ -335,7 +356,7 @@ const populateSelectOptions = (_input, options, useVerbose = true) => {
         options.forEach((opt, i) => {
             const o = document.createElement("option");
             o.value = opt;
-            o.textContent = useVerbose ? getTranslation("select_verbose_" + opt) : opt;
+            o.textContent = useVerbose ? translations["select_verbose_" + opt] || humanize(opt) : opt;
             if (i === 0) o.selected = true;
             _input.appendChild(o);
         });
@@ -343,7 +364,7 @@ const populateSelectOptions = (_input, options, useVerbose = true) => {
         Object.entries(options).forEach(([k, v], i) => {
             const o = document.createElement("option");
             o.value = k;
-            o.textContent = useVerbose ? getTranslation("select_verbose_" + v) : v;
+            o.textContent = useVerbose ? translations["select_verbose_" + v] || v : v;
             if (i === 0) o.selected = true;
             _input.appendChild(o);
         });

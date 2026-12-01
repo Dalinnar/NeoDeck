@@ -99,39 +99,113 @@ const createButtonTemplate = (button_data) => {
     return button_template;
 };
 
-const createCustomizationControls = (button_template) => {
-    const colorInput = document.createElement("input");
-    colorInput.type = "color";
-    colorInput.name = "background_color";
-    colorInput.id = "button_color_input";
-    colorInput.value = "#1e1e1e";
-    colorInput.addEventListener("input", (e) => button_template.style.backgroundColor = e.target.value);
+const BACKGROUND_PRESETS = [
+    "#1e1e1e", "#4e5058", "#5865f2", "#002396", "#1a6b2e", "#7a5c14", "#8b1a1a", "#6a1b9a",
+];
 
-    let text_div = document.getElementsByClassName("button_text_div")[0];
+// The "Appearance" fields. Their names are what the builders read.
+const createCustomizationControls = (button_template, values) => {
+    const element = createElement("div", "appearance_fields");
 
-    const text_color_input = document.createElement("input");
-    text_color_input.type = "color";
-    text_color_input.id = "text_color_input";
-    text_color_input.name = "text_color";
-    text_color_input.addEventListener("input", (e) => text_div.style.color = e.target.value);
+    const input = (type, name, value) => {
+        const control = createElement("input");
+        control.type = type;
+        control.name = name;
+        control.value = value;
+        return control;
+    };
 
-    const colorLabel = document.createElement("label");
-    colorLabel.textContent = "Color:";
-    colorLabel.htmlFor = colorInput.id;
+    const label = input("text", "button_text", values.label);
+    label.placeholder = getTranslation("LABEL_PLACEHOLDER");
 
-    const sizeSlider = document.createElement("input");
-    sizeSlider.type = "range";
-    sizeSlider.name = "img_size";
-    sizeSlider.min = "0";
-    sizeSlider.max = "100";
-    sizeSlider.value = "80";
-    sizeSlider.addEventListener("input", (e) => {
-        const imgOrSvg = button_template.querySelector("img") || button_template.querySelector("svg");
-        imgOrSvg.style.width = e.target.value + "%";
+    const background = input("color", "background_color", values.background);
+    background.id = "button_color_input";
+    const textColor = input("color", "text_color", values.text);
+    textColor.id = "text_color_input";
+
+    const presets = createElement("div", "color_presets");
+    BACKGROUND_PRESETS.forEach(color => {
+        const swatch = createActionButton("color_preset", "", () => {
+            background.value = color;
+            background.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        swatch.style.backgroundColor = color;
+        swatch.title = color;
+        presets.appendChild(swatch);
     });
 
-    return { colorLabel, colorInput, text_color_input, sizeSlider };
+    const colors = createElement("div", "color_pair");
+    colors.append(createField("COLOR_BACKGROUND", background), createField("COLOR_TEXT", textColor));
+
+    // The builders read the chosen image from the preview itself.
+    const image = button_template.querySelector(".button_image");
+    const imageButtons = createElement("div", "image_picker");
+    imageButtons.append(
+        createActionButton("secondary_button", getTranslation("IMAGE_CHANGE"),
+            () => open_image_gallery(image)),
+        createActionButton("secondary_button", getTranslation("IMAGE_REMOVE"),
+            () => image.src = "/static/img/empty_img.png"));
+
+    const size = input("range", "img_size", values.size);
+    size.min = "0";
+    size.max = "100";
+    size.value = values.size;
+    const sizeValue = createElement("output", "", `${size.value}%`);
+    size.addEventListener("input", () => sizeValue.textContent = `${size.value}%`);
+    const sizeRow = createElement("div", "range_row");
+    sizeRow.append(size, sizeValue);
+
+    element.append(
+        createField("LABEL_TEXT", label),
+        colors,
+        presets,
+        createField("IMAGE", imageButtons),
+        createField("IMAGE_SIZE", sizeRow));
+    return element;
 };
+
+// Keeps the preview showing what the fields describe, in its off or on state.
+function bindPreview(dialog, tile) {
+    let showOn = false;
+    const image = tile.querySelector(".button_image");
+    const label = tile.querySelector("#button_text");
+    const textDiv = tile.querySelector(".button_text_div");
+    const onImage = createElement("img", "preview_on_image");
+    tile.appendChild(onImage);
+
+    const named = (name) => dialog.querySelector(`[name="${name}"]`);
+    const option = (name) => dialog.querySelector(`[data-option="${name}"]`);
+
+    const render = () => {
+        if (!named("background_color")) return;
+        const on = showOn && Boolean(option("on_appearance")?.checked);
+
+        tile.style.backgroundColor = on ? option("on_background").value : named("background_color").value;
+        textDiv.style.color = on ? option("on_text_color").value : named("text_color").value;
+        label.textContent = (on && option("on_text").value) || named("button_text").value;
+
+        const onSource = on ? option("on_image").getAttribute("src") : null;
+        const replaced = Boolean(onSource && !onSource.includes("empty_img"));
+        if (replaced) onImage.src = onSource;
+        onImage.hidden = !replaced;
+        image.style.visibility = replaced || image.src.includes("empty_img") ? "hidden" : "";
+        image.style.width = onImage.style.width = `${named("img_size").value}%`;
+    };
+
+    dialog.addEventListener("input", render);
+    dialog.addEventListener("change", render);
+    const observer = new MutationObserver(render);
+    [image, option("on_image")].filter(Boolean).forEach(
+        target => observer.observe(target, { attributes: true, attributeFilter: ["src"] }));
+    render();
+
+    return {
+        setState(on) {
+            showOn = on;
+            render();
+        },
+    };
+}
 
 // Global setup_actions - used by generate_button and editors
 function setup_actions(button_data) {

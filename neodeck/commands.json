@@ -466,7 +466,7 @@
         {
           "TYPE": "textarea",
           "name": "text",
-          "placeholder": "your bash code here..."
+          "placeholder": "Text to type..."
         }
       ],
       "style": {
