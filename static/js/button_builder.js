@@ -78,22 +78,7 @@ async function buildActions(button_data, folder_name, folder_data, column, row, 
         if (!inputs[action] || inputs[action].value === "None") return;
 
         hasConfiguredAction = true;
-        let command = replacePlaceholders(inputs[action].value);
-        let variables = command.match(/\{(.*?)\}/g)?.map(v => v.replace(/[{}]/g, "")) || [];
-
-        let parent = inputs[action].closest('.action-container');
-        let inputs_container = parent.querySelector(".inputs_container");
-
-        variables.forEach(variable => {
-            let input = inputs_container.querySelector(`[name="${variable}"]`);
-            if (!input) input = inputs_container.querySelector(`#${action}_${variable}`);
-            if (!input && inputs[`global_${variable}`]) input = inputs[`global_${variable}`];
-            if (!input) return;
-            const value = input.type === "file" ? inputValue(input) : input.value;
-            if (value !== null) command = command.replace(new RegExp(`{${variable}}`, 'g'), value);
-        });
-
-        obj[action] = command;
+        obj[action] = actionCommand(inputs[action], inputs);
     });
 
     if (!hasConfiguredAction) return;

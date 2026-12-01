@@ -20,6 +20,17 @@ async function uploadChosenFiles(container) {
     return null;
 }
 
+// The command chosen in one gesture's list, filled with that gesture's own
+// fields, then the shared ones. Several gestures may have a field of one name,
+// so these can't be looked up by name across the dialog.
+function actionCommand(select, inputs) {
+    const own = select.closest(".action-container").querySelector(".inputs_container");
+    return select.value.replace(/\{([a-zA-Z0-9_-]+)\}/g, (match, name) => {
+        const input = own.querySelector(`[name="${name}"]:not([disabled])`) || inputs[`global_${name}`];
+        return input ? inputValue(input) ?? match : match;
+    });
+}
+
 function createReplacer(inputs, useGlobalFallback = false) {
     return (str) => {
         return str.replace(/\{([a-zA-Z0-9_-]+)\}/g, (match, name) => {
