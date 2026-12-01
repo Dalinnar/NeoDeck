@@ -7,6 +7,7 @@ from flask.wrappers import Response
 
 from app.buttons.commands import get_monitors, process_command
 from app.utils.deck_data import load_deck_folders
+from app.utils.gpu_stats import list_gpus
 from app.utils.logger import log
 
 misc_bp = Blueprint("misc", __name__)
@@ -20,10 +21,11 @@ def usage():
 @misc_bp.route("/api/<value>")
 def api(value):
     value_map = {
-        "disks": [p.device[0] for p in psutil.disk_partitions()],
-        "deck_folders": load_deck_folders(),
+        "disks": lambda: [p.device[0] for p in psutil.disk_partitions()],
+        "deck_folders": load_deck_folders,
+        "gpus": list_gpus,
     }
-    return jsonify(value_map[value])
+    return jsonify(value_map[value]())
 
 
 @misc_bp.route("/api/list_mic_src", methods=["GET"])

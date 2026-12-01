@@ -12,6 +12,7 @@ from flask import jsonify
 
 from app.buttons.audio.volume import set_volume,get_volume,get_mute,set_mixer_volume,get_app_volume,toggle_mic,get_toggle_mic
 from app.utils.firewall import fix_firewall_permission
+from app.utils.gpu_stats import get_gpus_info
 from app.utils.kill_nircmd import kill_nircmd
 from app.utils.logger import log
 
@@ -60,7 +61,7 @@ monitors_map = {
     "memory":   lambda: actions.get_memory_usage(),
     "disks":    lambda: actions.get_disks_usage(),
     "network":  lambda: actions.get_network_usage(),
-    "gpus":     lambda: actions.get_gpus_info(),
+    "gpus":     lambda: get_gpus_info(),
 }
 
 

@@ -2,7 +2,7 @@
 
 function createReplacer(inputs, useGlobalFallback = false) {
     return (str) => {
-        return str.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name) => {
+        return str.replace(/\{([a-zA-Z0-9_-]+)\}/g, (match, name) => {
             let key = name;
             if (useGlobalFallback && !inputs[key]) {
                 key = `global_${name}`;
