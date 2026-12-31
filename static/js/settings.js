@@ -72,8 +72,9 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
     if (setting_type === 'link') {
         const link = document.createElement('a');
         link.classList.add('setting-text');
-        link.href = descriptor.url || '#';
+        link.href = descriptor.url || descriptor.href || '#';
         link.target = '_blank';
+        link.rel = 'noopener noreferrer';
         link.textContent = getTranslation("label__" + setting);
         return [link, null];
     }
@@ -124,6 +125,9 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
             input = document.createElement('input');
             input.type = 'number';
             input.value = current_value;
+            ['min', 'max', 'step'].forEach(name => {
+                if (descriptor[name] !== undefined) input[name] = descriptor[name];
+            });
             if (is_secret) input.classList.add('secret');
             break;
 
@@ -131,13 +135,15 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
             input = document.createElement('input');
             input.type = 'text';
             input.value = current_value;
+            if (descriptor.placeholder) input.placeholder = descriptor.placeholder;
             if (is_secret) input.classList.add('secret');
             break;
 
         case 'select':
             input = document.createElement('select');
             const options = descriptor.options || {};
-            Object.entries(options).forEach(([key, val]) => {
+            const entries = Array.isArray(options) ? options.map(o => [o, o]) : Object.entries(options);
+            entries.forEach(([key, val]) => {
                 const opt = document.createElement('option');
                 opt.value = key;
                 opt.textContent = val;
@@ -161,6 +167,7 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
             input = document.createElement('textarea');
             input.value = current_value ?? '';
             input.rows = descriptor.rows || 4;
+            if (descriptor.placeholder) input.placeholder = descriptor.placeholder;
             if (is_secret) input.classList.add('secret');
             break;
 
@@ -168,6 +175,7 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
             input = document.createElement('input');
             input.type = 'password';
             input.value = current_value ?? '';
+            if (descriptor.placeholder) input.placeholder = descriptor.placeholder;
             break;
 
         case 'color':
@@ -230,6 +238,7 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
                     chip.classList.add('tag-chip');
                     chip.textContent = t;
                     const rm = document.createElement('button');
+                    rm.type = 'button';
                     rm.textContent = '×';
                     rm.onclick = () => {
                         tags.splice(i, 1);
@@ -282,6 +291,7 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
                     const vInput = document.createElement('input');
                     vInput.type = 'text'; vInput.value = v; vInput.placeholder = 'value';
                     const rm = document.createElement('button');
+                    rm.type = 'button';
                     rm.textContent = '×';
                     [kInput, vInput].forEach(inp => inp.addEventListener('input', () => {
                         rows[i] = [kInput.value, vInput.value];
@@ -298,6 +308,8 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
                     kvTable.appendChild(row);
                 });
                 const addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.classList.add('kv-add');
                 addBtn.textContent = '+ Add';
                 addBtn.onclick = () => {
                     rows.push(['', '']);
@@ -372,6 +384,12 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
     return [input, label];
 }
 
+// What holds a setting's value: the fields (the ones inside a tag list or a
+// key/value table have no id) and the two custom controls.
+const SETTING_CONTROLS = [
+    'input[id]', 'select[id]', 'textarea[id]', '.tags-input[id]', '.kv-input[id]',
+].map(selector => `.setting-item ${selector}`).join(', ');
+
 function markChanged() {
     const save_button = document.querySelector('#save_button');
     if (save_button) {
@@ -380,32 +398,8 @@ function markChanged() {
 }
 
 function resetSettings(categ) {
-    const settings_container = document.querySelector('.settings_container');
-    const inputs = settings_container.querySelectorAll('.setting-item input, .setting-item select');
-
-    inputs.forEach(input => {
-        const setting = input.id;
-        const originalValue = original_values[categ][setting];
-
-        if (input.type === 'checkbox') {
-            input.checked = originalValue !== undefined ? originalValue : false;
-        } else if (input.tagName === 'SELECT' && input.multiple) {
-            // Re-initialize multiselect with original values
-            input.innerHTML = '';
-            const values = Array.isArray(originalValue) ? originalValue : [];
-            values.forEach(val => {
-                const opt = document.createElement('option');
-                opt.value = opt.textContent = val;
-                input.appendChild(opt);
-            });
-            multiselect(input.id);
-        } else if (input.tagName === 'SELECT') {
-            input.value = originalValue !== undefined ? originalValue : '';
-        } else {
-            input.value = originalValue !== undefined ? originalValue : '';
-        }
-    });
-
+    // draw the saved values again
+    load_category(categ);
     const save_button = document.querySelector('#save_button');
     if (save_button) {
         save_button.disabled = true;
@@ -414,9 +408,15 @@ function resetSettings(categ) {
 
 function saveSettings() {
     const settings_container = document.querySelector('.settings_container');
-    const inputs = settings_container.querySelectorAll('.setting-item input, .setting-item select');
+    const inputs = settings_container.querySelectorAll(SETTING_CONTROLS);
 
     let updatedSettings = {};
+    const invalid = [...inputs].find(input => input.classList.contains('json-input')
+        && input.classList.contains('json-error'));
+    if (invalid) {
+        alert(`${getTranslation('label__' + invalid.id)}: not valid JSON`);
+        return;
+    }
 
     inputs.forEach(input => {
         const setting = input.id;
@@ -427,8 +427,7 @@ function saveSettings() {
         } else if (input.type === 'number' || input.type === 'range') {
             value = parseFloat(input.value) || 0;
         } else if (input.classList.contains('json-input')) {
-            try { value = JSON.parse(input.value); }
-            catch { value = input.value; }  // let the backend reject it
+            value = JSON.parse(input.value);
         } else if (input.classList.contains('tags-input')) {
             value = JSON.parse(input.dataset.tags || '[]');
         } else if (input.classList.contains('kv-input')) {

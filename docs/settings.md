@@ -331,6 +331,8 @@ actually read them from a background thread.
 }
 ```
 
+`href` works as a synonym for `url`. The link opens in a new tab.
+
 ---
 
 ## status
