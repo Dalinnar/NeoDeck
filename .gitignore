@@ -46,3 +46,7 @@ plugin_data/
 # paired devices
 .config/devices.json
 .config/devices.json.tmp
+
+# updates: downloads, the previous version and logs
+.update/
+updater.log

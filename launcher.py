@@ -45,8 +45,15 @@ def read_local_version(base_dir):
 def parse(v):
     return tuple(map(int, v.split(".")))
 
-def github_api_url():
-    return "https://api.github.com/repos/Dalinnar/NeoDeck"
+def read_settings(base_dir):
+    """The user's changed NeoDeck settings; the file only holds changes."""
+    settings_path = os.path.join(base_dir, ".config", "settings.json")
+    try:
+        with open(settings_path, "r", encoding="utf-8") as f:
+            return json.load(f).get("neodeck", {})
+    except Exception:
+        return {}
+
 
 def github_request(url):
     return urllib.request.Request(
@@ -57,8 +64,9 @@ def github_request(url):
         },
     )
 
-def get_remote_version():
-    url = github_api_url() + "/releases/latest"
+def get_remote_version(base_dir):
+    repo = read_settings(base_dir).get("update_repo") or "Dalinnar/NeoDeck"
+    url = f"https://api.github.com/repos/{repo}/releases/latest"
     with urllib.request.urlopen(github_request(url), timeout=5) as r:
         data = json.load(r)
     return data["tag_name"].lstrip("v")
@@ -135,13 +143,75 @@ def relaunch_as_admin(base_dir):
         return False
 
 def read_launch_as_admin(base_dir):
-    """The `app_admin` setting. The file only holds changed settings."""
-    settings_path = os.path.join(base_dir, ".config", "settings.json")
+    return bool(read_settings(base_dir).get("app_admin", False))
+
+# =========================
+# UPDATES
+# =========================
+
+def app_is_running():
+    """Whether NeoDeck holds its single-instance lock (see single_instance.py)."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    handle = kernel32.OpenMutexW(0x00100000, False, "Local\\NeoDeckApp")
+    if handle:
+        kernel32.CloseHandle(handle)
+        return True
+    return ctypes.get_last_error() == 5  # access denied: it runs as administrator
+
+
+def update_interrupted(base_dir):
+    """An update stopped half way, leaving a mix of two versions."""
+    path = os.path.join(base_dir, ".update", "journal.json")
     try:
-        with open(settings_path, "r", encoding="utf-8") as f:
-            return bool(json.load(f).get("neodeck", {}).get("app_admin", False))
-    except Exception:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)["state"] == "installing"
+    except (OSError, ValueError, KeyError):
         return False
+
+
+def start_updater(base_dir, is_console, *args):
+    # a system Python: the update may replace anything of NeoDeck's own
+    base_python = find_python(is_console, base_dir)
+    subprocess.Popen(
+        base_python + [os.path.join(base_dir, "updater.py"),
+                       "--wait-pid", str(os.getpid()), *args],
+        cwd=base_dir,
+        creationflags=subprocess.CREATE_NEW_CONSOLE,
+    )
+
+
+def wanted_update(base_dir, status):
+    """The version the user agreed to install, or None."""
+    if not read_settings(base_dir).get("auto_updates", True):
+        log_error("[UPDATE] Update checks are turned off in the settings", base_dir)
+        return None
+
+    if os.path.exists(os.path.join(base_dir, ".git")):
+        log_error("[UPDATE] A git checkout is updated with git; not checking", base_dir)
+        return None
+
+    try:
+        status("Checking updates...")
+        remote_ver = get_remote_version(base_dir)
+        local_ver = read_local_version(base_dir)
+        log_error(f"[UPDATE] Local version: {local_ver}, latest: {remote_ver}", base_dir)
+
+        if parse(remote_ver) <= parse(local_ver):
+            return None
+        if app_is_running():
+            log_error("[UPDATE] NeoDeck is running; not updating now", base_dir)
+            return None
+        if ask_update(remote_ver):
+            return remote_ver
+
+        log_error("[UPDATE] User declined the update", base_dir)
+        status("Update cancelled by user.")
+    except Exception as e:
+        log_error(f"[UPDATE] Update check failed, continuing normally: {e}", base_dir)
+        status("Update check failed, continuing...")
+    return None
 
 # =========================
 # PYTHON FINDER
@@ -365,50 +435,22 @@ def main():
             log_error(f"[WORKER] skip_update: {args.skip_update}", base_dir)
             log_error(f"[WORKER] running_as_admin: {is_admin()}", base_dir)
 
-            if not args.skip_update:
-                try:
-                    status("Checking updates...")
-                    log_error("[WORKER] Fetching remote version from GitHub...", base_dir)
+            if update_interrupted(base_dir) and not app_is_running():
+                log_error("[WORKER] The last update was interrupted; undoing it", base_dir)
+                status("Repairing an interrupted update...")
+                start_updater(base_dir, is_console, "--rollback")
+                if ui:
+                    ui.root.quit()
+                return
 
-                    remote_ver = get_remote_version()
-                    log_error(f"[WORKER] Remote version: {remote_ver}", base_dir)
-
-                    local_ver = read_local_version(base_dir)
-                    log_error(f"[WORKER] Local version: {local_ver}", base_dir)
-
-                    if parse(remote_ver) > parse(local_ver):
-                        log_error(f"[WORKER] Update available: {local_ver} → {remote_ver}", base_dir)
-
-                        if ask_update(remote_ver):
-                            log_error("[WORKER] User accepted update", base_dir)
-                            status("Launching updater...")
-
-                            # Use a bare system Python for the updater — the venv
-                            # may be wiped/replaced during the update process itself.
-                            base_python = find_python(is_console, base_dir)
-
-                            subprocess.Popen(
-                                base_python + [os.path.join(base_dir, "updater.py")],
-                                cwd=base_dir,
-                                creationflags=subprocess.CREATE_NEW_CONSOLE,
-                            )
-
-                            if ui:
-                                ui.root.quit()
-                            return
-
-                        else:
-                            log_error("[WORKER] User declined update", base_dir)
-                            status("Update cancelled by user.")
-
-                    else:
-                        log_error("[WORKER] ✓ No update needed", base_dir)
-
-                except Exception as e:
-                    log_error(f"[WORKER] Update check failed, continuing normally: {e}", base_dir)
-                    status("Update check failed, continuing...")
-            else:
+            if args.skip_update:
                 log_error("[WORKER] ✓ Update check skipped (--skip_update flag set)", base_dir)
+            elif wanted_update(base_dir, status):
+                status("Launching updater...")
+                start_updater(base_dir, is_console)
+                if ui:
+                    ui.root.quit()
+                return
 
             log_error("[WORKER] Ensuring venv exists...", base_dir)
             python = ensure_venv(base_dir, is_console, status)
