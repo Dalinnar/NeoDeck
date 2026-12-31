@@ -1,8 +1,8 @@
 from comtypes import CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, ISimpleAudioVolume, IAudioEndpointVolume
-from ctypes import cast, POINTER
 from flask import jsonify
 import comtypes
+import traceback
 
 # Import paths differ slightly across pycaw versions, so fall back if needed.
 try:
@@ -27,27 +27,40 @@ def _resolve_com_device(speakers):
     )
 
 
-def _get_volume_interface():
+def _in_com(work):
+    """Run `work` with COM initialized on this thread.
+
+    Every COM pointer must be a local of `work` (or of what it calls) so it is
+    released on return, before CoUninitialize. A pointer released afterwards
+    crashes the whole process with an access violation. `work` must return
+    plain data.
+    """
+    CoInitializeEx(COINIT_APARTMENTTHREADED)
     try:
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        device = _resolve_com_device(AudioUtilities.GetSpeakers())
-        interface = device.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-        return cast(interface, POINTER(IAudioEndpointVolume))
-    except Exception as e:
-        print(f"Error al obtener interfaz de volumen: {e}")
+        return work()
+    except BaseException as e:
+        # The traceback keeps the frames, and so their pointers, alive.
+        traceback.clear_frames(e.__traceback__)
         raise
     finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
+        CoUninitialize()
+
+
+def _endpoint_volume(device):
+    # QueryInterface takes its own reference. ctypes.cast() does not, so the
+    # object ended up released twice.
+    interface = device.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+    return interface.QueryInterface(IAudioEndpointVolume)
+
+
+def _speaker_volume():
+    return _endpoint_volume(_resolve_com_device(AudioUtilities.GetSpeakers()))
 
 
 def get_volume():
     """Get current volume level (0-100)"""
     try:
-        volume = _get_volume_interface()
-        vol = int(volume.GetMasterVolumeLevelScalar() * 100)
+        vol = _in_com(lambda: int(_speaker_volume().GetMasterVolumeLevelScalar() * 100))
         return jsonify({"data": vol})
     except Exception as e:
         print(f"Error en get_volume: {e}")
@@ -57,8 +70,7 @@ def get_volume():
 def get_mute():
     """Get current mute state"""
     try:
-        volume = _get_volume_interface()
-        muted = bool(volume.GetMute())
+        muted = _in_com(lambda: bool(_speaker_volume().GetMute()))
         return jsonify({"data": muted})
     except Exception as e:
         print(f"Error en get_mute: {e}")
@@ -74,65 +86,61 @@ def get_toggle_mic(device_id):
         if not device_id:
             return jsonify({"success": False, "message": "Format: '/toggle_mic <device_id>'"})
 
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        volume = _get_endpoint_volume_by_id(device_id)
-        muted = bool(volume.GetMute())
-
+        muted = _in_com(lambda: bool(_get_endpoint_volume_by_id(device_id).GetMute()))
         return jsonify({"data": muted, "target": device_id})
     except Exception as e:
         print(f"Error en get_toggle_mic: {e}")
         return jsonify({"success": False, "message": f"Error obteniendo estado del mic: {e}"})
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
+
 
 def set_volume(level):
     """Set the system volume, 0-100."""
     try:
         level = max(0, min(100, int(level)))
-        volume = _get_volume_interface()
-        if volume.GetMute():
-            volume.SetMute(0, None)
-        volume.SetMasterVolumeLevelScalar(level / 100, None)
+
+        def apply():
+            volume = _speaker_volume()
+            if volume.GetMute():
+                volume.SetMute(0, None)
+            volume.SetMasterVolumeLevelScalar(level / 100, None)
+
+        _in_com(apply)
         return jsonify({"success": True, "set_to": level})
     except Exception as e:
         print(f"Error en set_volume: {e}")
         return jsonify({"success": False, "message": f"⚠ Error de audio: {e}"})
 
 
+def _app_sessions():
+    """Yield (process, volume control) for each app playing audio."""
+    for session in AudioUtilities.GetAllSessions():
+        process = session.Process
+        if process is not None:  # None is System Sounds
+            yield process, session._ctl.QueryInterface(ISimpleAudioVolume)
+
+
+def _matches(process, target):
+    return (
+        str(process.pid) == str(target) or
+        process.name().lower().replace(".exe", "") == str(target).lower().replace(".exe", "")
+    )
+
+
 def get_audio_sessions():
     """Get all active audio sessions (excludes System Sounds)"""
     try:
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        sessions = AudioUtilities.GetAllSessions()
-        apps = []
-
-        for session in sessions:
-            process = session.Process
-            if process is None:
-                continue  # ignorar System Sounds
-
-            volume = session._ctl.QueryInterface(ISimpleAudioVolume)
-
-            apps.append({
+        return _in_com(lambda: [
+            {
                 "name": process.name(),
                 "pid": process.pid,
                 "volume": int(volume.GetMasterVolume() * 100),
                 "muted": bool(volume.GetMute()),
-                "_volume_ctrl": volume,
-            })
-
-        return apps
+            }
+            for process, volume in _app_sessions()
+        ])
     except Exception as e:
         print(f"Error en get_audio_sessions: {e}")
         raise
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
 
 
 def set_app_volume(pid_or_name, level: int):
@@ -140,65 +148,33 @@ def set_app_volume(pid_or_name, level: int):
     Set volume for a specific app by PID or name.
     Accepts: PID (int or str) or app name (with or without .exe)
     """
-    try:
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        level = max(0, min(100, level))
-        sessions = AudioUtilities.GetAllSessions()
-
-        for session in sessions:
-            process = session.Process
-            if process is None:
-                continue
-
-            match = (
-                str(process.pid) == str(pid_or_name) or
-                process.name().lower().replace(".exe", "") == str(pid_or_name).lower().replace(".exe", "")
-            )
-
-            if match:
-                volume = session._ctl.QueryInterface(ISimpleAudioVolume)
+    def apply():
+        for process, volume in _app_sessions():
+            if _matches(process, pid_or_name):
                 volume.SetMasterVolume(level / 100, None)
                 return {"success": True, "target": pid_or_name, "set_to": level}
-
         return {"success": False, "message": f"No session found for '{pid_or_name}'"}
+
+    try:
+        level = max(0, min(100, level))
+        return _in_com(apply)
     except Exception as e:
         return {"success": False, "message": str(e)}
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
 
 
 def set_app_mute(pid_or_name, mute: bool):
     """Mute/unmute a specific app by PID or name."""
-    try:
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        sessions = AudioUtilities.GetAllSessions()
-
-        for session in sessions:
-            process = session.Process
-            if process is None:
-                continue
-
-            match = (
-                str(process.pid) == str(pid_or_name) or
-                process.name().lower().replace(".exe", "") == str(pid_or_name).lower().replace(".exe", "")
-            )
-
-            if match:
-                volume = session._ctl.QueryInterface(ISimpleAudioVolume)
+    def apply():
+        for process, volume in _app_sessions():
+            if _matches(process, pid_or_name):
                 volume.SetMute(mute, None)
                 return {"success": True, "target": pid_or_name, "muted": mute}
-
         return {"success": False, "message": f"No session found for '{pid_or_name}'"}
+
+    try:
+        return _in_com(apply)
     except Exception as e:
         return {"success": False, "message": str(e)}
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
 
 
 def generate_audio_mixer_folder(sessions):
@@ -275,12 +251,7 @@ def generate_audio_mixer_folder(sessions):
 def get_mixer():
     """Return all mixer apps as JSON"""
     try:
-        apps = get_audio_sessions()
-        serializable = [
-            {k: v for k, v in app.items() if k != "_volume_ctrl"}
-            for app in apps
-        ]
-        return jsonify({"data": serializable})
+        return jsonify({"data": get_audio_sessions()})
     except Exception as e:
         return jsonify({"success": False, "message": str(e)})
 
@@ -320,36 +291,20 @@ def get_app_volume(message):
 
         target = parts[1]
 
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        sessions = AudioUtilities.GetAllSessions()
+        def read():
+            for process, volume in _app_sessions():
+                if _matches(process, target):
+                    return {
+                        "data": int(volume.GetMasterVolume() * 100),
+                        "muted": bool(volume.GetMute()),
+                        "target": target,
+                    }
+            return {"success": False, "message": f"No session found for '{target}'"}
 
-        for session in sessions:
-            process = session.Process
-            if process is None:
-                continue
-
-            match = (
-                str(process.pid) == str(target) or
-                process.name().lower().replace(".exe", "") == target.lower().replace(".exe", "")
-            )
-
-            if match:
-                volume = session._ctl.QueryInterface(ISimpleAudioVolume)
-                return jsonify({
-                    "data": int(volume.GetMasterVolume() * 100),
-                    "muted": bool(volume.GetMute()),
-                    "target": target
-                })
-
-        return jsonify({"success": False, "message": f"No session found for '{target}'"})
+        return jsonify(_in_com(read))
 
     except Exception as e:
         return jsonify({"success": False, "message": str(e)})
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -371,9 +326,7 @@ def list_microphones(active_only=True):
 
     Each entry: {"id": str, "name": str, "is_default": bool}
     """
-    try:
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-
+    def read():
         enumerator = _get_device_enumerator()
         if enumerator is None:
             return []
@@ -409,14 +362,12 @@ def list_microphones(active_only=True):
             })
 
         return mics
+
+    try:
+        return _in_com(read)
     except Exception as e:
         print(f"Error en list_microphones: {e}")
         raise
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
 
 
 def get_default_microphone():
@@ -447,8 +398,7 @@ def _get_endpoint_volume_by_id(device_id):
     if device is None:
         raise RuntimeError(f"No device found with id '{device_id}'")
 
-    interface = device.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-    return cast(interface, POINTER(IAudioEndpointVolume))
+    return _endpoint_volume(device)
 
 
 def toggle_mic(device_id):
@@ -461,22 +411,17 @@ def toggle_mic(device_id):
         if not device_id:
             return jsonify({"success": False, "message": "Format: '/toggle_mic <device_id>'"})
 
-        CoInitializeEx(COINIT_APARTMENTTHREADED)
-        volume = _get_endpoint_volume_by_id(device_id)
-
-        currently_muted = bool(volume.GetMute())
-        volume.SetMute(0 if currently_muted else 1, None)
+        def flip():
+            volume = _get_endpoint_volume_by_id(device_id)
+            muted = bool(volume.GetMute())
+            volume.SetMute(0 if muted else 1, None)
+            return not muted
 
         return jsonify({
             "success": True,
             "target": device_id,
-            "muted": not currently_muted,
+            "muted": _in_com(flip),
         })
     except Exception as e:
         print(f"Error en toggle_mic: {e}")
         return jsonify({"success": False, "message": f"Error toggling mic: {e}"})
-    finally:
-        try:
-            CoUninitialize()
-        except:
-            pass
