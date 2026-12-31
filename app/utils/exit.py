@@ -1,51 +1,73 @@
-import shutil
-import sys
-import os
-import win32com.client
-import subprocess
-import signal
+"""Closing NeoDeck: this process, and on request other running copies."""
 import glob
+import os
+import shutil
+
+import psutil
+
 from settings import BASE_DIR
+
 from .logger import log
 
+_cleanups = []
 
-def exit_program(force=True, from_timeout=False):
-    if from_timeout:
-        log.info("Timeout reached. Exiting Neodeck...")
-    else:
-        log.info("Exiting Neodeck...")
-        #remove all files from temp
-        for f in glob.glob(os.path.join(str(BASE_DIR), ".temp", "*")):
-            if os.path.isfile(f):os.remove(f)
-            elif os.path.isdir(f):shutil.rmtree(f)
-    
-    if sys.platform == "win32":
-        wmi = win32com.client.GetObject("winmgmts:\\\\.\\root\\cimv2")
-        processes = wmi.InstancesOf("Win32_Process")
 
-        process_names_to_terminate = ["nircmd.exe"]
-        if force:
-            process_names_to_terminate.append("neodeck.exe")
-            if not getattr(sys, 'frozen', False):
-                log.debug("Curently not running in a frozen state (not compiled). Adding python executables to termination list.")
-                os.kill(os.getpid(), signal.SIGINT)
-                process_names_to_terminate.append("python.exe")
-                process_names_to_terminate.append("py.exe")
+def on_exit(cleanup):
+    """Call `cleanup()` before NeoDeck closes or restarts."""
+    _cleanups.append(cleanup)
 
-        for process in processes:
-            process_name = process.Properties_('Name').Value.lower().strip()
-            if process_name in process_names_to_terminate:
-                log.debug(f"Stopping process: {process.Properties_('Name').Value}")
-                try:
-                    result = process.Terminate()
-                    if result == 0:
-                        log.success(f"Process terminated successfully: {process.Properties_('Name').Value}")
-                    else:
-                        log.debug(f"Failed to terminate process {process_name} using WMI. Attempting taskkill.")
-                        subprocess.Popen(f"taskkill /f /IM {process_name}", shell=True)
-                except Exception as e:
-                    log.exception(e, f"Failed to terminate process '{process_name}'", print_log=False)
 
-    if not force:
-        log.debug("Force exit not enabled. Sending SIGINT to current process.")
-        os.kill(os.getpid(), signal.SIGINT)
+def _stop_nircmd():
+    for process in psutil.process_iter(["name"]):
+        if (process.info["name"] or "").lower() == "nircmd.exe":
+            process.kill()
+
+
+def _clear_temp():
+    for path in glob.glob(os.path.join(str(BASE_DIR), ".temp", "*")):
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            os.remove(path)
+
+
+def clean_up():
+    for step in (*_cleanups, _stop_nircmd, _clear_temp):
+        try:
+            step()
+        except Exception as e:
+            log.exception(e, f"Error while closing ({step.__name__})")
+
+
+def exit_program(code=0):
+    """Clean up and end this process, from any thread."""
+    log.info("Exiting Neodeck...")
+    clean_up()
+    os._exit(code)  # the server and tray threads don't end on their own
+
+
+def stop_other_instances() -> int:
+    """End other NeoDecks started from this folder; returns how many."""
+    run_script = os.path.normcase(os.path.join(str(BASE_DIR), "run.py"))
+    # a virtual environment's python.exe is the parent of the real one
+    mine = {os.getpid()} | {parent.pid for parent in psutil.Process().parents()}
+    stopped = 0
+
+    for process in psutil.process_iter(["cmdline"]):
+        if process.pid in mine:
+            continue
+        script = next((part for part in (process.info["cmdline"] or [])[1:]
+                       if os.path.basename(part).lower() == "run.py"), None)
+        if script is None:
+            continue
+        try:
+            path = os.path.abspath(os.path.join(process.cwd(), script))
+            if os.path.normcase(path) == run_script:
+                process.kill()
+                stopped += 1
+        except psutil.NoSuchProcess:
+            pass
+        except psutil.Error as e:
+            log.error(f"Could not close NeoDeck (process {process.pid}): {e}")
+
+    return stopped

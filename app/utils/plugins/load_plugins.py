@@ -7,8 +7,10 @@ import sys
 import re
 import zipfile
 import tempfile
+from functools import partial
 from pathlib import Path
 
+from ..exit import on_exit
 from ..logger import log
 from settings import BASE_DIR, get_settings, save_settings, get_default_settings,register_plugin_settings
 from app.buttons.commands import command_map as base_commands
@@ -43,15 +45,21 @@ def install_requirements(plugin_name, root, plugin_version):
     log.info(f"Installing requirements for plugin: {plugin_name} ({plugin_version})")
     try:
         req_path = os.path.join(root, "requirements.txt")
-        subprocess.run(
+        result = subprocess.run(
             get_user_python() + ["-m", "pip", "install", "-r", req_path],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
             creationflags=subprocess.CREATE_NO_WINDOW
         )
+        if result.returncode != 0:
+            # not recorded, so it is tried again at the next start
+            log.error(f"Could not install the requirements of {plugin_name}:\n{result.stderr}")
+            return
         update_satisfied_installs(plugin_name, plugin_version)
     except Exception as e:
-        log.exception(f"Failed to install requirements for plugin {plugin_name}: {e}")
+        log.exception(e, f"Failed to install requirements for plugin {plugin_name}")
 
 
 def extract_deck(deck_path):
@@ -344,6 +352,7 @@ def load_plugins(app):
             else:
                 plugin_name = re.sub(r"[^A-Za-z0-9_]", "_", entry[:-5])
                 temp_root = extract_deck(full_path)
+                on_exit(partial(shutil.rmtree, temp_root, ignore_errors=True))
 
             if progress:
                 progress["update"](idx, plugin_name, f"Setting up {plugin_name}...", "Preparing files...")

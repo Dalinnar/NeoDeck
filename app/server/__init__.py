@@ -19,7 +19,6 @@ loading every plugin first.
 """
 import logging
 import os
-import sys
 
 from flask import Flask
 
@@ -90,7 +89,7 @@ def create_app():
     # no cors_allowed_origins: sockets only from NeoDeck's own pages
     socketio.init_app(app, async_mode="threading")
 
-    register_security_hooks(app, local_ip)
+    register_security_hooks(app)
     register_scrollpad_sockets(socketio)
 
     app.register_blueprint(pages_bp)
@@ -113,40 +112,22 @@ def create_app():
 def run_server():
     """Entry point used by run.py: builds the app and serves it."""
     app = create_app()
-    change_server_state(1)
-
-    is_exe = getattr(sys, "frozen", False)
     neodeck = get_settings("neodeck")
 
-    use_werkzeug = neodeck.get("server") == "werkzeug"
-    debug_enabled = neodeck.get("flask_debug")
-    reloader_enabled = neodeck.get("flask_reloader", False)
+    # every address, so it still works if the PC's address changes; the
+    # access checks in security.py decide who gets in
+    host = get_arg("host") or "0.0.0.0"
     port = int(get_port())
 
-    # -------------------------------------------------
-    # DEVELOPMENT MODE
-    # -------------------------------------------------
-    if use_werkzeug and not is_exe:
-        log.info(f"Running server (Werkzeug) on http://{app.local_ip}:{port}")
-        socketio.run(
-            app,
-            host=app.local_ip,
-            port=port,
-            debug=debug_enabled,
-            use_reloader=reloader_enabled,
-        )
-        return
-
-    # -------------------------------------------------
-    # PRODUCTION MODE (EXE)
-    # -------------------------------------------------
-    log.info(f"Running production server on http://{app.local_ip}:{port}")
+    change_server_state(1)
+    log.info(f"Running server on http://{app.local_ip}:{port}")
     socketio.run(
         app,
-        host="0.0.0.0",
+        host=host,
         port=port,
-        debug=debug_enabled,
-        use_reloader=False,
+        debug=neodeck.get("flask_debug"),
+        use_reloader=False,  # it only works on the main thread
+        allow_unsafe_werkzeug=True,  # refused otherwise without a console
     )
 
 

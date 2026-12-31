@@ -58,7 +58,8 @@ def github_request(url):
     )
 
 def get_remote_version():
-    with urllib.request.urlopen(github_request(github_api_url() + "/releases/latest")) as r:
+    url = github_api_url() + "/releases/latest"
+    with urllib.request.urlopen(github_request(url), timeout=5) as r:
         data = json.load(r)
     return data["tag_name"].lstrip("v")
 
@@ -114,8 +115,9 @@ def relaunch_as_admin(base_dir):
     False if the user cancelled or an error occurred.
     """
     executable = sys.executable
-    # Rebuild argument list, skipping the executable itself
-    params = " ".join(f'"{a}"' if " " in a else a for a in sys.argv)
+    # a compiled launcher is the executable itself; a script has to be passed on
+    args = sys.argv[1:] if getattr(sys, "frozen", False) else [os.path.abspath(sys.argv[0]), *sys.argv[1:]]
+    params = subprocess.list2cmdline(args)
 
     try:
         result = ctypes.windll.shell32.ShellExecuteW(
@@ -133,18 +135,11 @@ def relaunch_as_admin(base_dir):
         return False
 
 def read_launch_as_admin(base_dir):
-    """
-    Reads the app_admin setting from settings.json (or whichever
-    config file your project uses). Returns True/False.
-    Adapt the path/key to match your actual settings file.
-    """
-    settings_path = os.path.join(base_dir, "settings.json")
-    if not os.path.exists(settings_path):
-        return False
+    """The `app_admin` setting. The file only holds changed settings."""
+    settings_path = os.path.join(base_dir, ".config", "settings.json")
     try:
         with open(settings_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return bool(data.get("app_admin", False))
+            return bool(json.load(f).get("neodeck", {}).get("app_admin", False))
     except Exception:
         return False
 
@@ -263,7 +258,8 @@ def install_deps(python, base_dir, is_console, status):
     if not os.path.exists(req):
         return
 
-    hfile = os.path.join(base_dir, ".deps_hash")
+    # inside the venv, so a new venv gets its packages again
+    hfile = os.path.join(base_dir, ".venv", ".deps_hash")
     h = hash_file(req)
 
     if os.path.exists(hfile):

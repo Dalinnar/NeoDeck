@@ -8,6 +8,8 @@ exists.
 import pystray
 from PIL import Image
 
+from app.utils.exit import on_exit
+
 from .menu import build_menu, update_language
 
 _icon = None
@@ -28,6 +30,15 @@ def change_server_state(new_state):
     global _server_state
     _server_state = new_state
     _refresh_menu()
+
+
+def _remove_icon():
+    """Otherwise Windows keeps showing it after the process has ended."""
+    if _icon:
+        _icon.visible = False
+
+
+on_exit(_remove_icon)
 
 
 def generate_tray_icon():

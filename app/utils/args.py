@@ -5,11 +5,11 @@ import threading
 import argparse
 from .show_error import show_error
 from .logger import log
-from .exit import exit_program
+from .exit import exit_program, stop_other_instances
 
 temp_file = os.path.join("temp", "neodeck_args.json")
 args = {}
-raw_args = [arg for arg in sorted(sys.argv[1:]) if not (arg.endswith('.pyc') or arg.endswith('library.zip'))]
+raw_args = [arg for arg in sys.argv[1:] if not (arg.endswith('.pyc') or arg.endswith('library.zip'))]
 # log.debug(f"{raw_args=}")
 
 available_args = {
@@ -70,11 +70,6 @@ available_args = {
     },
     "--fake-error": {
         "help": "[DEV] Simulate an error to test the error handling",
-        "action": "store_true",
-        "condition": not getattr(sys, 'frozen', False),
-    },
-    "--test-ffmpeg": {
-        "help": "[DEV] Attempt to install FFmpeg if it is not found",
         "action": "store_true",
         "condition": not getattr(sys, 'frozen', False),
     },
@@ -218,10 +213,10 @@ def handle_startup_arguments():
         try:
             timeout = int(timeout)
             log.info(f"Setting timeout to {timeout} seconds")
-            threading.Timer(timeout, exit_program, kwargs={'force': True, 'from_timeout': True}).start()
+            threading.Timer(timeout, exit_program).start()
         except ValueError:
             log.error("Invalid timeout value provided. It should be an integer.")
-            exit_program(force=True, from_timeout=True)
+            exit_program(1)
     
     # --log-file
     log_file = get_arg('log_file')
@@ -246,19 +241,10 @@ def handle_startup_arguments():
             else:
                 log.exception(e, "Failed to initialize tray icon", expected=False)
                 
-    # --test-ffmpeg
-    if get_arg('test_ffmpeg'):
-        log.debug("Testing FFmpeg installation...")
-        
-        from app.buttons.soundboard.ffmpeg import get_ffmpeg
-        path = get_ffmpeg()
-        log.debug(f"FFmpeg path: {path}")
-        exit_program(force=True)
-
     # exit
     if get_arg('exit'):
         if get_arg('exit') in positionals['exit']['choices']:
-            exit_program(force=True)
+            log.info(f"Closed {stop_other_instances()} running NeoDeck process(es)")
         else:
             log.error("Invalid command provided.")
-            exit_program(force=True)
+        sys.exit()

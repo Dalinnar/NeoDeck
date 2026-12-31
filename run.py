@@ -2,6 +2,9 @@
 # run.py
 # ============================================================
 import ctypes
+import os
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -11,14 +14,15 @@ import win32gui
 
 from app.functions import objetify
 from app.server import run_server
-from app.tray import generate_tray_icon, start_tk_thread
+from app.tray import change_server_state, generate_tray_icon, start_tk_thread
 from app.utils.args import get_arg, parse_args
-from app.utils.is_opened import is_opened
 from app.utils.logger import log
+from app.utils.notify import error_box
+from app.utils.single_instance import claim
 from app.utils.welcome_popup import show_popup
 from app.utils.working_dir import chdir_base
 import app.utils.languages as languages
-from settings import loaded_settings
+from settings import get_port, loaded_settings, set_port_override
 
 settings = None  # populated by bootstrap(), read by hide_console_window()
 
@@ -33,13 +37,14 @@ def hide_console_window():
             log.debug(f"Could not hide window: {e}")
 
 
-def relaunch_as_admin():
-    """Relaunch the application with admin privileges"""
-    params = " ".join([__file__] + sys.argv[1:])
-    ctypes.windll.shell32.ShellExecuteW(
-        None, "runas", sys.executable, params, None, 1
+def relaunch_as_admin() -> bool:
+    """Start an elevated copy. False if that was refused or failed."""
+    params = subprocess.list2cmdline([os.path.abspath(__file__), *sys.argv[1:]])
+    show = 1 if settings.show_console else 0
+    result = ctypes.windll.shell32.ShellExecuteW(
+        None, "runas", sys.executable, params, os.getcwd(), show
     )
-    sys.exit()
+    return result > 32
 
 
 def bootstrap():
@@ -51,25 +56,30 @@ def bootstrap():
     changes directories, or spawns processes."""
     global settings
 
-    sys.stderr = open("err.txt", "w", encoding="utf-8")
-
     settings = objetify(loaded_settings["neodeck"])
     chdir_base()
     parse_args()
+    set_port_override(get_arg("port"))
+
+    # Admin privileges, before claiming to be the only instance: the
+    # elevated copy has to be able to.
+    if settings.app_admin and not get_arg("no_admin"):
+        if not ctypes.windll.shell32.IsUserAnAdmin():
+            if relaunch_as_admin():
+                sys.exit()
+            log.warning("Administrator rights were refused; starting without them")
 
     # Prevent multiple instances
-    if is_opened() and not get_arg("force_start"):
+    if not get_arg("force_start") and not claim():
         log.info("Application already running")
         sys.exit()
+
+    # only now: a second instance must not empty the first one's file
+    sys.stderr = open("err.txt", "w", encoding="utf-8")
 
     # Hide console window if needed
     if getattr(sys, "frozen", False) and not settings.show_console:
         hide_console_window()
-
-    # Admin privileges
-    if settings.app_admin and not get_arg("no_admin"):
-        if not ctypes.windll.shell32.IsUserAnAdmin():
-            relaunch_as_admin()
 
     log.info("Starting Neodeck")
     log.info("Loading translations")
@@ -85,6 +95,32 @@ def bootstrap():
     start_tk_thread()
 
 
+def port_in_use(port: int) -> bool:
+    """Whether something already answers on the port. Windows would let the
+    server share it, and requests would go to the other program."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def serve():
+    """Run the server; say so if it can't run."""
+    port = int(get_port())
+    try:
+        if port_in_use(port):
+            message = languages.text("SERVER_PORT_IN_USE").replace("{port}", str(port))
+        else:
+            run_server()
+            return
+    except BaseException as e:  # werkzeug ends with SystemExit if it can't listen
+        log.exception(e, "The server stopped", expected=False)
+        message = f"{languages.text('SERVER_FAILED')}\n\n{type(e).__name__}: {e}"
+
+    log.error(message)
+    change_server_state(2)
+    error_box(message)
+
+
 # ============================================================
 # Main Execution
 # ============================================================
@@ -94,7 +130,7 @@ def main():
     log.info("Running application")
 
     # Flask server
-    server_thread = threading.Thread(target=run_server, daemon=False)
+    server_thread = threading.Thread(target=serve, daemon=False)
     server_thread.start()
     log.info("Flask server started")
 
@@ -123,6 +159,7 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        log.exception(f"Fatal error: {e}")
+        log.exception(e, "Fatal error", expected=False)
+        error_box(f"NeoDeck could not start.\n\n{type(e).__name__}: {e}")
     finally:
         log.info("Exiting Neodeck")

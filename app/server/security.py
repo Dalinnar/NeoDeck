@@ -2,7 +2,7 @@
 Access control and request logging for the NeoDeck server: who may use it, the
 request logger, and the global error handler. Isolated here so create_app()
 doesn't need to know the details of any single hook — it just calls
-register_security_hooks(app, local_ip).
+register_security_hooks(app).
 
 A request must pass, in order:
 
@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 import psutil
 from flask import jsonify, redirect, request
 
+from app.utils.get_local_ip import get_local_ip
 from app.utils.logger import log
 from settings import get_settings
 
@@ -49,6 +50,18 @@ def _own_addresses() -> frozenset:
     return addresses
 
 
+_lan = (0.0, "127.0.0.1")  # (read at, address on the local network)
+
+
+def _current_local_ip() -> str:
+    global _lan
+    read_at, address = _lan
+    if time.monotonic() - read_at > 15:
+        address = get_local_ip()
+        _lan = (time.monotonic(), address)
+    return address
+
+
 def _address(text: str):
     address = ipaddress.ip_address(text.split("%")[0])
     return getattr(address, "ipv4_mapped", None) or address
@@ -60,10 +73,11 @@ def is_this_pc() -> bool:
     return address.is_loopback or str(address) in _own_addresses()
 
 
-def _in_local_network(local_ip: str) -> bool:
+def _in_local_network(local_ip: str | None) -> bool:
     remote_ip = _address(request.remote_addr)
     neodeck_settings = get_settings("neodeck")
     netmask = neodeck_settings.get("netmask", 16)
+    local_ip = local_ip or _current_local_ip()
     if remote_ip in ipaddress.ip_network(f"{local_ip}/{netmask}", strict=False):
         return True
 
@@ -100,7 +114,7 @@ def is_authorized() -> bool:
             or pairing.is_paired(request.cookies.get(DEVICE_COOKIE)))
 
 
-def refusal(local_ip: str, changes_something: bool) -> str | None:
+def refusal(local_ip: str | None, changes_something: bool) -> str | None:
     """Why the current request may not come in at all, before pairing."""
     if not (is_this_pc() or _in_local_network(local_ip)):
         return "Access denied: IP not in local network"
@@ -111,7 +125,8 @@ def refusal(local_ip: str, changes_something: bool) -> str | None:
     return None
 
 
-def register_security_hooks(app, local_ip):
+def register_security_hooks(app, local_ip=None):
+    """`local_ip` fixes the local network; by default it follows the PC."""
     app.config["LOCAL_IP"] = local_ip
 
     @app.before_request

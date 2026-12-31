@@ -124,7 +124,7 @@ def build_menu(server_status, on_language_change, on_menu_refresh):
                 pystray.MenuItem(text("open_config"), open_config),
                 pystray.MenuItem(text("open_plugins_folder"), open_plugins_folder),
                 pystray.MenuItem(text("language"), pystray.Menu(*create_language_items(on_language_change))),
-                pystray.MenuItem(text("restart_application"), restart_program),
+                pystray.MenuItem(text("restart_application"), lambda: restart_program()),
                 pystray.MenuItem(text("edit_port"), lambda: change_port_prompt()),
                 pystray.MenuItem(text("fix_firewall"), fix_firewall_permission),
                 pystray.MenuItem(
@@ -143,5 +143,5 @@ def build_menu(server_status, on_language_change, on_menu_refresh):
             text("TOGGLE_CONSOLE_1" if console_enabled else "TOGGLE_CONSOLE_0"),
             toggle_console,
         ),
-        pystray.MenuItem(text("exit"), exit_program),
+        pystray.MenuItem(text("exit"), lambda: exit_program()),
     )

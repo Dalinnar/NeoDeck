@@ -328,8 +328,17 @@ def get_base_settings():
     return get_settings("neodeck")
 
 
+_port_override: int | None = None
+
+
+def set_port_override(port: int | None):
+    """Use `port` for this run (`--port`) without saving it."""
+    global _port_override
+    _port_override = port
+
+
 def get_port():
-    return get_settings("neodeck", "port") or 5000
+    return _port_override or get_settings("neodeck", "port") or 5000
 
 
 # Snapshot at import time. Live code should call get_settings() directly.
