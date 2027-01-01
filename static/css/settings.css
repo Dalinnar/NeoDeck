@@ -984,3 +984,68 @@ body {
     .setting-item { min-width: 0; width: 100%; }
     .setting-item input[type="range"] { width: 100%; }
 }
+
+/* =========================
+   DECK STYLE PICKER
+========================= */
+
+.style-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 12px;
+    width: 100%;
+}
+
+.style-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    text-align: left;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    border: 2px solid transparent;
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+}
+
+.style-card:hover {
+    border-color: var(--border-hover);
+}
+
+.style-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+/* a wallpaper, so the see-through style has something to show */
+.style-sample {
+    display: grid;
+    grid-template-columns: repeat(4, 66px);
+    grid-auto-rows: 66px;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, #7a2f6a, #2c3f8f 55%, #14665c);
+    pointer-events: none;
+}
+
+.style-sample .sample-wide {
+    grid-column: 1 / -1;
+}
+
+.style-name {
+    font-weight: 600;
+}
+
+.style-help {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.setting-item:has(.style-picker) {
+    align-self: stretch;
+    width: 100%;
+    max-width: 1100px;
+}

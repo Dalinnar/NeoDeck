@@ -38,9 +38,11 @@
   <script src="/temp/{{script}}"></script>
   {% endfor %}
   <link rel="stylesheet" href="/static/css/deck.css">
+  <link rel="stylesheet" href="/static/css/deck_buttons.css">
+  <link rel="stylesheet" href="/static/css/deck_styles.css">
 </head>
 
-<body>
+<body data-style="{{ context['appearance']['style'] }}" data-sliders="{{ context['appearance']['sliders'] }}">
   <div id="pages-container" class="hidden"></div>
   <div class="main-container">
     <div class="buttons-container"></div>

@@ -6,6 +6,7 @@ import os
 from flask import Blueprint, current_app, jsonify, request
 
 from app.buttons.states import read_states
+from app.utils.deck_style import current_appearance
 from app.utils.focused_app import get_focused_app, list_open_apps
 
 deck_bp = Blueprint("deck", __name__)
@@ -35,7 +36,11 @@ def _find_app_page():
 def deck_state():
     data = request.get_json(silent=True) or {}
     commands = [c for c in data.get("commands", []) if isinstance(c, str)]
-    return jsonify({"states": read_states(commands), "app_page": _find_app_page()})
+    return jsonify({
+        "states": read_states(commands),
+        "app_page": _find_app_page(),
+        "appearance": current_appearance(),
+    })
 
 
 @deck_bp.route("/deck/apps", methods=["GET"])

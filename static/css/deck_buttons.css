@@ -1,0 +1,497 @@
+/* =========================
+   DECK TILES: layout and states of buttons, knobs and sliders.
+   The look of each deck style is in deck_styles.css. Both files are also used
+   by the previews on the settings page, so keep them self-contained.
+
+   Inline on a tile: --tile (its color), --custom-state (its own "on" color).
+   State classes: toggled, custom-on, muted, running, failed, holding.
+========================= */
+
+.button_div {
+    --tile: #1e1e1e;
+    --on: #34d399;
+    --alert: #f4525a;
+    --warn: #fbab24;
+    --accent: #8b7cff;
+    --state: var(--accent);
+    --rail: rgba(255, 255, 255, 0.13);
+    --fill-alpha: 85%;
+    --ring: 6cqmin;
+    --dial: min(78cqw, 78cqh);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    container-type: size;
+    border-radius: var(--tile-radius, 18px);
+    background-color: var(--tile);
+    transition: transform 0.08s, background-color 0.15s, box-shadow 0.15s, filter 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.button_div.toggled {
+    --state: var(--custom-state, var(--on));
+}
+
+.button_div.muted {
+    --state: var(--alert);
+}
+
+.button_div.failed {
+    --state: var(--warn);
+}
+
+:where(.button_div) * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+.button_div * {
+    font-family: "Segoe UI", system-ui, Roboto, sans-serif;
+    user-select: none;
+}
+
+.button_div h3 {
+    z-index: 2;
+    max-width: 96%;
+    font-size: clamp(11px, 13cqmin, 18px);
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.button_div img {
+    position: absolute;
+    z-index: 1;
+    height: auto;
+    object-fit: cover;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.button_div:not(.is-control):active {
+    transform: scale(0.95);
+    filter: brightness(1.25);
+}
+
+/* ── knobs, sliders, monitors: the label goes below ── */
+
+.button_div.is-control > h3 {
+    order: 2;
+}
+
+.button_div:has(> h3) {
+    --dial: min(72cqw, 68cqh);
+}
+
+/* =========================
+   KNOB
+========================= */
+
+.button_div .knob-outer {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--dial);
+    height: var(--dial);
+}
+
+/* a 270 degree arc, filled up to --pct */
+.button_div .knob-outer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 225deg,
+            var(--state) calc(var(--pct, 0) * 0.75%),
+            var(--rail) 0 75%,
+            transparent 0);
+    mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring)), #000 calc(100% - var(--ring) + 0.5px));
+}
+
+.button_div .knob {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    width: calc(100% - var(--ring) * 2 - 6cqmin);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.07);
+    cursor: grab;
+    touch-action: none;
+}
+
+.button_div .knob--dragging {
+    cursor: grabbing;
+    box-shadow: 0 0 0 2px var(--state);
+}
+
+.button_div .knob-inner {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-135deg);
+    transition: transform 0.05s linear;
+}
+
+.button_div .knob-dot {
+    width: 12%;
+    aspect-ratio: 1;
+    margin-top: 8%;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.button_div .knob-avatar {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.button_div .knob-label {
+    position: absolute;
+    z-index: 2;
+    min-width: 2em;
+    font-size: clamp(11px, 17cqmin, 32px);
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.button_div.knob-over-image .knob-label {
+    padding: 0 6px;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 999px;
+    font-size: clamp(11px, 12cqmin, 20px);
+}
+
+.button_div.muted .knob-avatar {
+    filter: grayscale(1) brightness(0.55);
+}
+
+.button_div.muted .knob-label {
+    opacity: 0.45;
+}
+
+/* =========================
+   SLIDER
+========================= */
+
+.button_div .slider-track {
+    --lever: 26px;
+    --thickness: 14px;
+    position: relative;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--rail);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.button_div .slider-track.horizontal {
+    width: 84cqw;
+    height: var(--thickness);
+}
+
+.button_div .slider-track.vertical {
+    width: var(--thickness);
+    height: 84cqh;
+}
+
+.button_div:has(> h3) .slider-track.vertical {
+    height: 70cqh;
+}
+
+.button_div .slider-fill {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    border-radius: inherit;
+    background: var(--state);
+    pointer-events: none;
+}
+
+.button_div .horizontal .slider-fill {
+    top: 0;
+    width: calc(var(--pct, 0) * 1%);
+}
+
+.button_div .vertical .slider-fill {
+    width: 100%;
+    height: calc(var(--pct, 0) * 1%);
+}
+
+.button_div .slider-thumb {
+    position: absolute;
+    width: var(--lever);
+    height: var(--lever);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+    transition: scale 0.15s;
+}
+
+.button_div .horizontal .slider-thumb {
+    top: 50%;
+    left: calc(var(--pct, 0) * 1%);
+    translate: -50% -50%;
+}
+
+.button_div .vertical .slider-thumb {
+    left: 50%;
+    bottom: calc(var(--pct, 0) * 1%);
+    translate: -50% 50%;
+}
+
+.button_div .slider-track--dragging .slider-thumb {
+    scale: 1.25;
+}
+
+.button_div .slider-bubble {
+    position: absolute;
+    z-index: 3;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #313139;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.button_div .horizontal .slider-bubble {
+    bottom: calc(100% + 10px);
+    left: calc(var(--pct, 0) * 1%);
+    translate: -50% 0;
+}
+
+.button_div .vertical .slider-bubble {
+    right: calc(100% + 10px);
+    bottom: calc(var(--pct, 0) * 1%);
+    translate: 0 50%;
+}
+
+.button_div .slider-track--dragging .slider-bubble {
+    opacity: 1;
+}
+
+.button_div.muted .slider-thumb {
+    background: var(--alert);
+}
+
+/* ── "fill" sliders: the whole tile is the track ── */
+
+[data-sliders="fill"] .button_div .slider-track.slider-track {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+}
+
+[data-sliders="fill"] .button_div .slider-fill {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--state) var(--fill-alpha), transparent);
+    box-shadow: none;
+}
+
+[data-sliders="fill"] .button_div .slider-thumb {
+    display: none;
+}
+
+[data-sliders="fill"] .button_div .slider-track .slider-bubble {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    translate: -50% -50%;
+    padding: 0;
+    background: none;
+    font-size: clamp(13px, 20cqmin, 30px);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+    opacity: 1;
+}
+
+[data-sliders="fill"] .button_div:has(> img) .slider-track .slider-bubble {
+    top: 16%;
+}
+
+[data-sliders="fill"] .button_div.muted {
+    background-color: color-mix(in srgb, var(--alert) 30%, var(--tile));
+}
+
+/* =========================
+   TRACKPAD
+========================= */
+
+.button_div.scrollpad {
+    touch-action: none;
+}
+
+.button_div.scrollpad > div {
+    z-index: 2;
+    font-weight: 600;
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.button_div.scrollpad.pad-hold {
+    background-color: rgba(244, 82, 90, 0.45);
+}
+
+.button_div.scrollpad.pad-drag {
+    background-color: rgba(80, 140, 255, 0.45);
+}
+
+/* =========================
+   HOLD TO CONFIRM
+========================= */
+
+.button_div.hold-to-confirm {
+    touch-action: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.button_div.hold-to-confirm::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 4;
+    width: 100%;
+    height: 10%;
+    background: rgba(255, 255, 255, 0.75);
+    transform: scaleX(0);
+    transform-origin: left;
+    pointer-events: none;
+}
+
+.button_div.holding::after {
+    transform: scaleX(1);
+    transition: transform var(--hold-ms) linear;
+}
+
+/* =========================
+   BADGES
+   Repeated classes outrank the styles' own ::before decorations.
+========================= */
+
+.button_div.button_div.button_div.muted::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    left: auto;
+    z-index: 5;
+    width: clamp(18px, 20cqmin, 28px);
+    height: clamp(18px, 20cqmin, 28px);
+    margin: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--alert) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 9v2a3 3 0 0 0 5 2M15 9V5a3 3 0 0 0-6 0M5 11a7 7 0 0 0 11 5M19 11a7 7 0 0 1-.4 2M12 18v4M3 3l18 18'/%3E%3C/svg%3E") center / 68% no-repeat;
+    box-shadow: none;
+    pointer-events: none;
+}
+
+.button_div.button_div.button_div.running::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    left: auto;
+    z-index: 5;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 3px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    background: none;
+    box-shadow: none;
+    animation: tile-spin 0.7s linear infinite;
+}
+
+.button_div.running {
+    filter: brightness(0.7);
+    cursor: progress;
+}
+
+@keyframes tile-spin {
+    to {
+        rotate: 1turn;
+    }
+}
+
+/* =========================
+   LABEL BACKDROP
+   A label pinned to the bottom, on a dark strip, below any knob or slider.
+========================= */
+
+.button_div.label-backdrop {
+    padding-bottom: 28px;
+}
+
+.button_div.label-backdrop h3 {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 92%;
+    padding: 2px 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: rgba(0, 0, 0, 0.7);
+    color: #ffffff;
+    border-radius: 999px;
+}
+
+/* a picture behind a tall slider stays round instead of being cropped */
+.button_div.label-backdrop:has(> .slider-track.vertical) > img {
+    height: auto !important;
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+
+/* =========================
+   LABEL PLACEMENT
+========================= */
+
+/* with a picture, or on a filled slider, the label moves out of the middle */
+.button_div:not(.is-control, .label-backdrop):has(> img) > h3,
+[data-sliders="fill"] .button_div:not(.label-backdrop):has(> .slider-track) > h3 {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 6cqh;
+    margin-inline: auto;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.button_div:not(.is-control, .label-backdrop):has(> h3) > img {
+    translate: 0 -8%;
+}

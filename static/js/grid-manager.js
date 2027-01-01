@@ -252,6 +252,24 @@ class GridManager {
 }
 
 
+// A label in nearly the same color as its tile is drawn black or white instead.
+function readableText(text, background) {
+  const luminance = (hex) => {
+    const match = /^#([0-9a-f]{6})$/i.exec(hex ?? "");
+    if (!match) return null;
+    const [r, g, b] = [0, 2, 4].map(i => {
+      const c = parseInt(match[1].slice(i, i + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [a, b] = [luminance(text), luminance(background)];
+  if (a === null || b === null) return text ?? "";
+  const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  if (contrast >= 2) return text;
+  return b > 0.3 ? "#111111" : "#ffffff";
+}
+
 // Base Button class
 class BaseButton {
   constructor(buttonData, index) {
@@ -281,10 +299,11 @@ class BaseButton {
   /* ------------------------- */
 
   applyBasicStyling() {
-    Object.assign(this.element.style, {
-      backgroundColor: this.data.background_color,
-      color: this.data.text_color,
-    });
+    // the deck style decides how the tile color is painted
+    if (this.data.background_color) {
+      this.element.style.setProperty("--tile", this.data.background_color);
+    }
+    this.element.style.color = readableText(this.data.text_color, this.data.background_color);
   }
 
   addContent() {
@@ -352,8 +371,14 @@ class BaseButton {
     const custom = on ? appearance : {};
 
     this.element.classList.toggle("custom-on", on);
-    this.element.style.backgroundColor = custom.background_color || this.data.background_color;
-    this.element.style.color = custom.text_color || this.data.text_color;
+    if (custom.background_color) {
+      this.element.style.setProperty("--custom-state", custom.background_color);
+    } else {
+      this.element.style.removeProperty("--custom-state");
+    }
+    this.element.style.color = readableText(
+      custom.text_color || this.data.text_color,
+      custom.background_color || this.data.background_color);
     this._swapChild("img", custom.image, this.data.image, () => this.addImage(), "src");
     this._swapChild("h3", custom.text, this.data.btn_text, () => this.addText(), "innerText");
   }
@@ -536,8 +561,7 @@ class MonitorButton extends BaseButton {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
 
-    this.element.style.position = "relative";
-    this.element.style.overflow = "hidden";
+    this.element.classList.add("is-control");
     this.element.appendChild(canvas);
     this.element.appendChild(monitor);
 
@@ -597,7 +621,7 @@ class MonitorButton extends BaseButton {
     const gradient = ctx.createLinearGradient(0, pad.top, 0, height);
 
     // Use button's text color or fallback to a teal/blue
-    const baseColor = this.data.text_color || "#4dd0e1";
+    const baseColor = readableText(this.data.text_color, this.data.background_color) || "#4dd0e1";
     gradient.addColorStop(0, baseColor + "88");
     gradient.addColorStop(1, baseColor + "11");
 
@@ -671,6 +695,7 @@ class SliderButton extends BaseButton {
   createSlider() {
     const range = document.createElement("input");
 
+    this.element.classList.add("is-control");
     this.range = range;
     this.element.addEventListener("pointerdown", () => {
       this.dragging = true;
@@ -720,8 +745,7 @@ class SliderButton extends BaseButton {
   }
 
   showMuted(muted) {
-    this.knob.classList.toggle("knob--muted", muted);
-    this.knobOuter.classList.toggle("knob-outer--muted", muted);
+    this.element.classList.toggle("muted", muted);
   }
 
   createKnob(range) {
@@ -766,8 +790,8 @@ class SliderButton extends BaseButton {
     knobLabel.textContent = range.value || range.min || 0;
     this.knobLabel = knobLabel;
 
+    knobOuter.appendChild(knobLabel);
     this.element.appendChild(knobOuter);
-    this.element.appendChild(knobLabel);
 
     // paint the ring immediately, don't wait for the async fetch
     this.updateKnobRotation(knob, range.value || this.data.min || 0);
@@ -785,9 +809,7 @@ class SliderButton extends BaseButton {
 
     const outer = knob.parentElement; // .knob-outer
     if (outer) {
-      const hue = (pct / 100) * 120; // 0 = red, 120 = green
       outer.style.setProperty("--pct", pct);
-      outer.style.setProperty("--ring-color", `hsl(${hue}, 75%, 50%)`);
     }
 
     if (this.knobLabel) {
@@ -911,11 +933,6 @@ class SliderButton extends BaseButton {
     track.appendChild(bubble);
     this.element.appendChild(track);
 
-    if (this.data.btn_text) {
-      this.element.style.flexDirection = "column-reverse";
-      track.style.marginBottom = "10px";
-    }
-
     this.updateSliderFill(range.value || this.data.min || 0);
     this.setupTrackEvents(track, range, isVertical);
   }
@@ -924,10 +941,9 @@ class SliderButton extends BaseButton {
     const min = parseFloat(this.data.min) || 0;
     const max = parseFloat(this.data.max) || 100;
     const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
-    const hue = (pct / 100) * 120; // 0 = red, 120 = green
 
     this.sliderTrack.style.setProperty("--pct", pct);
-    this.sliderTrack.style.setProperty("--fill-color", `hsl(${hue}, 75%, 50%)`);
+    this.element.classList.toggle("muted", Math.round(value) === 0);
 
     if (this.sliderBubble) {
       this.sliderBubble.textContent = Math.round(value);
@@ -993,25 +1009,17 @@ class ScrollPadButton extends BaseButton {
 
   createElement() {
     const pad = document.createElement("div");
-    pad.classList.add("scrollpad", "button_div");
+    pad.classList.add("scrollpad", "button_div", "is-control");
     pad.id = "button_" + this.index;
     pad.tabIndex = 0;
 
-    Object.assign(pad.style, {
-      backgroundColor: this.data.background_color || "transparent",
-      color: this.data.text_color || "inherit",
-      overflow: "hidden",
-      position: "relative",
-      touchAction: "none",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      userSelect: "none"
-    });
+    if (this.data.background_color) {
+      pad.style.setProperty("--tile", this.data.background_color);
+    }
+    pad.style.color = readableText(this.data.text_color, this.data.background_color);
 
     const label = document.createElement("div");
     label.innerText = this.data.btn_text || "SCROLL PAD";
-    label.style.cssText = "pointer-events:none; z-index:2;";
     pad.appendChild(label);
 
     ScrollPadButton.ensureSocketIO();
@@ -1061,11 +1069,8 @@ class ScrollPadButton extends BaseButton {
           state.holdFired = true;
           sendMove({ mode: "hold", ts: Date.now() });
           // Visual feedback: brief flash
-          pad.style.transition = "background-color 0.1s";
-          pad.style.backgroundColor = "rgba(255,80,80,0.35)";
-          setTimeout(() => {
-            pad.style.backgroundColor = this.data.background_color || "transparent";
-          }, 200);
+          pad.classList.add("pad-hold");
+          setTimeout(() => pad.classList.remove("pad-hold"), 200);
         }
       }, 2000);
     };
@@ -1088,15 +1093,14 @@ class ScrollPadButton extends BaseButton {
       state.dragLockTimer = null;
       sendMove({ mode: "drag_start", ts: Date.now() });
       // Visual feedback: blue tint while dragging
-      pad.style.transition = "background-color 0.1s";
-      pad.style.backgroundColor = "rgba(80,140,255,0.35)";
+      pad.classList.add("pad-drag");
     };
 
     const exitDragLock = () => {
       if (!state.dragLocked) return;
       state.dragLocked = false;
       sendMove({ mode: "drag_end", ts: Date.now() });
-      pad.style.backgroundColor = this.data.background_color || "transparent";
+      pad.classList.remove("pad-drag");
     };
 
     const clearDragLockTimer = () => {

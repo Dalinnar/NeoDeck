@@ -1,0 +1,240 @@
+/* =========================
+   DECK STYLES
+   Chosen in Settings > Appearance. The attribute sits on <body> on the deck,
+   and on each preview card on the settings page.
+   A new style also goes in app/utils/deck_style.py.
+========================= */
+
+[data-style="graphite"] { --tile-radius: 18px; }
+[data-style="hardware"] { --tile-radius: 12px; }
+[data-style="glass"]    { --tile-radius: 24px; }
+[data-style="blocks"]   { --tile-radius: 28px; }
+
+/* =========================
+   GRAPHITE: flat matte tiles, state as a soft tint and a dot
+========================= */
+
+[data-style="graphite"] .button_div {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+[data-style="graphite"] .button_div:is(.toggled, .failed) {
+    background-color: color-mix(in srgb, var(--state) 22%, var(--tile));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--state) 65%, transparent);
+}
+
+[data-style="graphite"] .button_div.toggled.custom-on {
+    background-color: color-mix(in srgb, var(--state) 65%, var(--tile));
+}
+
+[data-style="graphite"] .button_div:is(.toggled, .failed)::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    z-index: 3;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--state);
+}
+
+[data-style="graphite"] .button_div.scrollpad {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1.5px);
+    background-size: 18px 18px;
+}
+
+/* =========================
+   HARDWARE: raised keycaps, LED bars, metal knobs and faders
+========================= */
+
+[data-style="hardware"] .button_div {
+    height: calc(100% - 5px);
+    align-self: flex-start;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.13), rgba(0, 0, 0, 0.18));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 5px 0 #08080a;
+}
+
+[data-style="hardware"] .button_div:not(.is-control):active {
+    transform: translateY(4px);
+    filter: brightness(0.9);
+    box-shadow: inset 0 3px 9px rgba(0, 0, 0, 0.65), 0 1px 0 #08080a;
+}
+
+[data-style="hardware"] .button_div h3 {
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-size: clamp(10px, 11cqmin, 15px);
+}
+
+/* the LED */
+[data-style="hardware"] .button_div:not(.is-control)::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 32%;
+    z-index: 3;
+    width: 36%;
+    height: 5px;
+    border-radius: 9px;
+    background: #0e0e10;
+    box-shadow: inset 0 1px 2px #000000;
+}
+
+[data-style="hardware"] .button_div:not(.is-control):is(.toggled, .failed)::before {
+    background: var(--state);
+    box-shadow: 0 0 12px var(--state), 0 0 3px var(--state);
+}
+
+[data-style="hardware"] .button_div:is(.toggled, .failed) {
+    background-color: color-mix(in srgb, var(--state) 14%, var(--tile));
+}
+
+[data-style="hardware"] .button_div.toggled.custom-on {
+    background-color: color-mix(in srgb, var(--state) 45%, var(--tile));
+}
+
+/* tick marks around the dial */
+[data-style="hardware"] .button_div .knob-outer {
+    --ring: 4cqmin;
+}
+
+[data-style="hardware"] .button_div .knob-outer::after {
+    content: "";
+    position: absolute;
+    inset: -5cqmin;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 224deg, #7b7d86 0 2deg, transparent 2deg 27deg);
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3cqmin), #000 calc(100% - 3cqmin)),
+        conic-gradient(from 223deg, #000 274deg, transparent 0);
+    mask-composite: intersect;
+    pointer-events: none;
+}
+
+[data-style="hardware"] .button_div .knob {
+    background: linear-gradient(#6a6c74, #222327);
+    box-shadow: 0 0 0 1.5px #000000, 0 4px 6px rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+}
+
+[data-style="hardware"] .button_div .knob--dragging {
+    box-shadow: 0 0 0 2px var(--state), 0 4px 6px rgba(0, 0, 0, 0.65);
+}
+
+[data-style="hardware"] .button_div .knob-dot {
+    width: 9%;
+    height: 26%;
+    margin-top: 5%;
+    border-radius: 9px;
+}
+
+[data-style="hardware"] .button_div .knob-label {
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000000;
+    font-size: clamp(10px, 13cqmin, 24px);
+}
+
+[data-style="hardware"] .button_div .slider-track {
+    --thickness: 8px;
+    background: #0c0c0e;
+    box-shadow: inset 0 1px 4px #000000;
+}
+
+[data-style="hardware"] .button_div .slider-thumb {
+    border-radius: 4px;
+    background: linear-gradient(#f4f4f6, #9a9ba3);
+}
+
+[data-style="hardware"] .button_div .horizontal .slider-thumb {
+    width: 18px;
+    height: 34px;
+}
+
+[data-style="hardware"] .button_div .vertical .slider-thumb {
+    width: 34px;
+    height: 18px;
+}
+
+[data-style="hardware"] .button_div.scrollpad {
+    background-image: none;
+    box-shadow: inset 0 3px 11px rgba(0, 0, 0, 0.75), 0 5px 0 #08080a;
+}
+
+/* =========================
+   GLASS: see-through tiles over the wallpaper, state as colored light
+========================= */
+
+[data-style="glass"] .button_div {
+    --accent: #ffffff;
+    --rail: rgba(0, 0, 0, 0.28);
+    --fill-alpha: 40%;
+    background-color: color-mix(in srgb, var(--tile) 38%, transparent);
+    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+[data-style="glass"] .button_div:is(.toggled, .failed) {
+    background-color: color-mix(in srgb, var(--state) 48%, transparent);
+    box-shadow: inset 0 0 0 2px var(--state), inset 0 0 26px color-mix(in srgb, var(--state) 75%, transparent);
+}
+
+[data-style="glass"] .button_div.muted {
+    --state: #ff7a80;
+}
+
+[data-style="glass"] .button_div .knob-outer::before {
+    filter: drop-shadow(0 0 4px var(--state));
+}
+
+[data-style="glass"] .button_div .knob {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+[data-style="glass"] .button_div .slider-fill {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--state) 60%, transparent);
+}
+
+/* =========================
+   BLOCKS: solid touch-first tiles, state floods the tile
+========================= */
+
+[data-style="blocks"] .button_div {
+    --on: #16a34a;
+    --alert: #e5383f;
+    --warn: #e08a00;
+    --accent: #6d5dfc;
+    --ring: 11cqmin;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04));
+}
+
+[data-style="blocks"] .button_div h3 {
+    font-weight: 700;
+}
+
+[data-style="blocks"] .button_div:not(.is-control):is(.toggled, .failed) {
+    background-color: var(--state);
+    color: #ffffff !important;
+}
+
+[data-style="blocks"] .button_div.is-control.muted {
+    background-color: color-mix(in srgb, var(--alert) 30%, var(--tile));
+}
+
+[data-style="blocks"] .button_div .knob {
+    width: calc(100% - var(--ring) * 2);
+    background: transparent;
+}
+
+[data-style="blocks"] .button_div .knob-dot {
+    display: none;
+}
+
+[data-style="blocks"] .button_div .knob-label {
+    font-size: clamp(12px, 21cqmin, 40px);
+}
+
+[data-style="blocks"] .button_div.knob-over-image .knob-label {
+    font-size: clamp(11px, 12cqmin, 20px);
+}

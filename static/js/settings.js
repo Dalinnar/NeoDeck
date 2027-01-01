@@ -15,6 +15,7 @@ function getTranslation(key) {
 
 function load_category(categ) {
     currentCategory = categ;
+    history.replaceState(null, '', `#${categ}`);
     const settings_container = document.querySelector('.settings_container');
     settings_container.innerHTML = '';
 
@@ -107,6 +108,10 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
         return [wrapper, null];
     }
 
+    if (setting_type === 'deck_style') {
+        return [createStylePicker(setting, descriptor, current_value), null];
+    }
+
     // Create label for standard input types
     label = document.createElement('label');
     label.htmlFor = setting;
@@ -146,7 +151,8 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
             entries.forEach(([key, val]) => {
                 const opt = document.createElement('option');
                 opt.value = key;
-                opt.textContent = val;
+                opt.textContent = descriptor.translate
+                    ? getTranslation(`option__${setting}_${key}`) : val;
                 opt.selected = current_value === key;
                 input.appendChild(opt);
             });
@@ -387,7 +393,7 @@ function createSettingInput(setting, descriptor, current_value, is_secret) {
 // What holds a setting's value: the fields (the ones inside a tag list or a
 // key/value table have no id) and the two custom controls.
 const SETTING_CONTROLS = [
-    'input[id]', 'select[id]', 'textarea[id]', '.tags-input[id]', '.kv-input[id]',
+    'input[id]', 'select[id]', 'textarea[id]', '.tags-input[id]', '.kv-input[id]', '.style-picker[id]',
 ].map(selector => `.setting-item ${selector}`).join(', ');
 
 function markChanged() {
@@ -430,6 +436,8 @@ function saveSettings() {
             value = JSON.parse(input.value);
         } else if (input.classList.contains('tags-input')) {
             value = JSON.parse(input.dataset.tags || '[]');
+        } else if (input.classList.contains('style-picker')) {
+            value = input.dataset.value;
         } else if (input.classList.contains('kv-input')) {
             value = Object.fromEntries(JSON.parse(input.dataset.pairs || '[]'));
         } else if (input.tagName === 'SELECT' && input.multiple) {
@@ -567,6 +575,84 @@ async function fetchStatus(endpoint, dot, msg) {
     }
 }
 
+// Deck styles as cards, each drawn with the deck's own stylesheets.
+function createStylePicker(setting, descriptor, current_value) {
+    const picker = document.createElement('div');
+    picker.classList.add('style-picker');
+    picker.id = setting;
+    picker.dataset.value = descriptor.options.includes(current_value)
+        ? current_value : descriptor.default;
+
+    const element = (className, text = '') => {
+        const node = document.createElement('div');
+        node.className = className;
+        node.textContent = text;
+        return node;
+    };
+
+    const icon = (path) => 'data:image/svg+xml,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" ` +
+        `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`);
+    const MIC = '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>';
+
+    const tile = (classes, content) => {
+        const node = element(`button_div ${classes}`);
+        node.style.color = '#ffffff';
+        node.innerHTML = content;
+        return node;
+    };
+    const button = (classes) => tile(classes, `<img src="${icon(MIC)}" alt="" style="width:50%">`);
+    const knob = (classes, value) => tile(`is-control ${classes}`,
+        `<div class="knob-outer" style="--pct:${value}"><div class="knob">` +
+        `<div class="knob-inner" style="transform:rotate(${value * 2.7 - 135}deg)">` +
+        `<div class="knob-dot"></div></div></div><div class="knob-label">${value}</div></div>`);
+    const slider = () => tile('is-control sample-wide',
+        '<div class="slider-track horizontal" style="--pct:60"><div class="slider-fill"></div>' +
+        '<div class="slider-thumb"></div><div class="slider-bubble">60</div></div>');
+
+    const cards = descriptor.options.map(style => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'style-card';
+        card.dataset.style = style;
+
+        const sample = element('style-sample');
+        sample.append(button(''), button('toggled'), knob('', 65), knob('muted', 0), slider());
+        sample.inert = true;
+
+        card.append(sample,
+            element('style-name', getTranslation(`option__${setting}_${style}`)),
+            element('style-help', getTranslation(`help__${setting}_${style}`)));
+        card.onclick = () => {
+            picker.dataset.value = style;
+            show();
+            markChanged();
+        };
+        return card;
+    });
+
+    const show = () => {
+        const sliders = document.getElementById('slider_style')?.value
+            ?? settings.appearance.slider_style;
+        cards.forEach(card => {
+            const style = card.dataset.style;
+            card.dataset.sliders = sliders !== 'auto' ? sliders : style === 'blocks' ? 'fill' : 'track';
+            const selected = style === picker.dataset.value;
+            card.classList.toggle('selected', selected);
+            card.setAttribute('aria-pressed', selected);
+        });
+    };
+
+    picker.append(...cards);
+    show();
+    // the slider choice is drawn below the picker, and changes the previews
+    setTimeout(() => {
+        document.getElementById('slider_style')?.addEventListener('change', show);
+        show();
+    });
+    return picker;
+}
+
 // Initialize navigation
 function initializeNavigation() {
     const section_container = document.querySelector('.section_container');
@@ -619,4 +705,6 @@ function initializeButtons() {
 document.addEventListener('DOMContentLoaded', () => {
     initializeNavigation();
     initializeButtons();
+    const opened = location.hash.slice(1);
+    if (opened in schema) load_category(opened);
 });

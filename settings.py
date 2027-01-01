@@ -66,6 +66,19 @@ def resolve_default_language() -> str:
 # =========================
 
 _CORE_SCHEMA: dict = {
+    "appearance": {
+        "deck_style": {
+            "type": "deck_style",
+            "default": "graphite",
+            "options": ["graphite", "hardware", "glass", "blocks"],
+        },
+        "slider_style": {
+            "type": "select",
+            "default": "auto",
+            "options": ["auto", "track", "fill"],
+            "translate": True,
+        },
+    },
     "neodeck": {
         "server":           {"type": "text",    "default": "flask"},
         "plugins_repo":     {"type": "text",    "default": "Dalinnar/NeoDeck-plugins"},

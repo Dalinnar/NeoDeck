@@ -105,15 +105,15 @@ body {
 
 .buttons-container .grid-stack-item-content {
     overflow: hidden;
-    border-radius: 20px;
+    border-radius: var(--tile-radius, 20px);
 }
 
 .buttons-container .button_div {
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
     padding: 1%;
+}
+
+.buttons-container .button_div.label-backdrop {
+    padding-bottom: 28px;
 }
 
 /* Edit mode: show the cells, and let GridStack receive the pointer instead of
@@ -145,7 +145,7 @@ body {
 .grid-stack > .grid-stack-placeholder > .placeholder-content {
     background: var(--accent-dim);
     border: 2px dashed var(--accent);
-    border-radius: 20px;
+    border-radius: var(--tile-radius, 20px);
 }
 
 /* The button being worked on lights up like a focused field in the menu. */
@@ -360,35 +360,6 @@ body {
 .button_opt:active {
     transform: translateY(0);
     box-shadow: var(--shadow-sm);
-}
-
-/* =========================
-   BUTTON DIV (grid cell wrapper)
-========================= */
-
-.button_div {
-    width: 100%;
-    display: flex;
-    height: 100%;
-    overflow: hidden;
-    border-radius: 20px;
-    text-overflow: ellipsis;
-    position: relative;
-    container-type: size;
-    box-shadow: inset 0px 0px 30px 2px rgba(0, 0, 0, 0.2);
-    -webkit-box-shadow: inset 0px 0px 30px 2px rgba(0, 0, 0, 0.2);
-}
-
-.button_div img {
-    position: absolute;
-    border-radius: inherit;
-    height: auto;
-    object-fit: cover;
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-    pointer-events: none;
 }
 
 /* =========================
@@ -1423,266 +1394,39 @@ input[type="color"] {
 }
 
 /* =========================
-   SLIDER (custom track)
+   KNOB (dialog preview)
 ========================= */
 
-:root {
-    --lever-long: 28px;
-    /* thumb diameter on the perpendicular axis */
-    --lever-short: 28px;
-    /* thumb diameter on the track axis          */
-    --lever-radius: 50%;
-    --track-thickness: 14px;
-}
-
-.slider-track {
-    position: relative;
-    background: linear-gradient(var(--surface-3), var(--surface-2));
-    border-radius: var(--radius-pill);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
-    cursor: pointer;
-    touch-action: none;
-    user-select: none;
-    --pct: 0;
-    --fill-color: var(--accent);
-    --fill-glow: var(--accent-glow);
-}
-
-.slider-track.horizontal {
-    width: 100%;
-    height: var(--track-thickness);
-}
-
-.slider-track.vertical {
-    width: var(--track-thickness);
-    height: 100%;
-}
-
-.slider-fill {
-    position: absolute;
-    border-radius: var(--radius-pill);
-    pointer-events: none;
-    background: linear-gradient(var(--fill-angle, 90deg), color-mix(in srgb, var(--fill-color) 70%, black), var(--fill-color));
-    box-shadow: 0 0 10px var(--fill-glow), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-    transition: background 0.1s linear, box-shadow 0.15s;
-}
-
-.slider-track.horizontal .slider-fill {
-    --fill-angle: 90deg;
-    left: 0;
-    top: 0;
-    height: 100%;
-    width: calc(var(--pct) * 1%);
-}
-
-.slider-track.vertical .slider-fill {
-    --fill-angle: 0deg;
-    left: 0;
-    bottom: 0;
-    width: 100%;
-    height: calc(var(--pct) * 1%);
-}
-
-.slider-thumb {
-    position: absolute;
-    background: radial-gradient(circle at 35% 30%, var(--surface-4), var(--surface));
-    border: 2px solid var(--fill-color);
-    border-radius: var(--lever-radius);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 0 0 4px var(--surface-1);
-    pointer-events: none;
-    transition: background 0.1s linear, border-color 0.1s linear,
-        box-shadow 0.2s cubic-bezier(.34, 1.56, .64, 1),
-        transform 0.2s cubic-bezier(.34, 1.56, .64, 1);
-}
-
-.slider-track.horizontal .slider-thumb {
-    top: 50%;
-    left: calc(var(--pct) * 1%);
-    width: var(--lever-short);
-    height: var(--lever-long);
-    transform: translate(-50%, -50%) scale(1);
-}
-
-.slider-track.vertical .slider-thumb {
-    left: 50%;
-    bottom: calc(var(--pct) * 1%);
-    width: var(--lever-long);
-    height: var(--lever-short);
-    transform: translate(-50%, 50%) scale(1);
-}
-
-.slider-track--dragging .slider-thumb {
-    box-shadow: 0 4px 16px var(--fill-glow), 0 0 0 4px var(--surface-1);
-}
-
-.slider-track.horizontal.slider-track--dragging .slider-thumb {
-    transform: translate(-50%, -50%) scale(1.15);
-}
-
-.slider-track.vertical.slider-track--dragging .slider-thumb {
-    transform: translate(-50%, 50%) scale(1.15);
-}
-
-/* ── Optional floating value bubble, shown while dragging ── */
-.slider-bubble {
-    position: absolute;
-    background: var(--surface-4);
-    color: var(--text);
-    font-family: "DM Mono", monospace;
-    font-size: 0.85rem;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: var(--radius-sm, 4px);
-    box-shadow: var(--shadow-md);
-    pointer-events: none;
-    opacity: 0;
-    transform: scale(0.9);
-    transition: opacity 0.15s, transform 0.15s;
-    white-space: nowrap;
-    z-index: 3;
-}
-
-.slider-track.horizontal .slider-bubble {
-    bottom: calc(100% + 10px);
-    left: calc(var(--pct) * 1%);
-    transform: translateX(-50%) scale(0.9);
-}
-
-.slider-track.vertical .slider-bubble {
-    right: calc(100% + 10px);
-    bottom: calc(var(--pct) * 1%);
-    transform: translateY(50%) scale(0.9);
-}
-
-.slider-track--dragging .slider-bubble {
-    opacity: 1;
-}
-
-.slider-track.horizontal.slider-track--dragging .slider-bubble {
-    transform: translateX(-50%) scale(1);
-}
-
-.slider-track.vertical.slider-track--dragging .slider-bubble {
-    transform: translateY(50%) scale(1);
-}
-
-/* =========================
-   KNOB
-========================= */
-
-.knob {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, var(--surface-4), var(--surface));
-    border: 2px solid var(--border);
-    box-shadow: var(--shadow-md), inset 0 1px 2px rgba(255, 255, 255, 0.06);
-    cursor: grab;
+.button_template .knob {
+    width: 70%;
+    aspect-ratio: 1;
     display: flex;
-    align-items: center;
     justify-content: center;
-    user-select: none;
-    position: relative;
-    transition: box-shadow 0.2s;
-    overflow: hidden;
-}
-
-.knob--dragging {
-    cursor: grabbing;
-    box-shadow: 0 4px 20px var(--accent-glow), inset 0 1px 2px rgba(255, 255, 255, 0.08);
-    border-color: var(--accent);
-}
-
-.knob-inner {
-    width: 100%;
-    height: 100%;
-    display: flex;
     align-items: flex-start;
-    justify-content: center;
-    transform: rotate(-135deg);
-    transition: transform 0.05s linear;
-}
-
-.knob-dot {
-    width: 12%;
-    aspect-ratio: 1;
     border-radius: 50%;
-    background: var(--accent);
-    margin-top: 10%;
-    box-shadow: 0 0 6px var(--accent-glow);
+    background: var(--surface);
+    border: 4px solid var(--accent);
 }
 
-.knob-label {
-    position: absolute;
-    font-size: 1.68rem;
-    font-family: "DM Mono", monospace;
-    color: var(--text-muted);
-    text-align: center;
-    margin-top: 5px;
-    min-width: 2em;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    user-select: none;
-    transition: color 0.2s;
-}
-
-.knob--dragging~.knob-label {
-    color: var(--accent);
-}
-
-.knob--muted .knob-dot {
-    background: var(--text-muted);
-    box-shadow: none;
-}
-
-.knob--muted {
-    opacity: 0.5;
-    border-color: var(--border);
-}
-
-.knob--muted~.knob-label {
-    color: var(--text-muted);
-}
-
-.knob--muted~.knob-label::after {
-    content: " 🔇";
-}
-
-.knob-avatar {
-    position: absolute;
-    inset: 0;
+.button_template .knob-inner {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    pointer-events: none;
-    border-radius: 50%;
-    /* belt-and-suspenders, .knob's overflow:hidden already clips it */
-}
-
-.knob--muted .knob-avatar {
-    filter: grayscale(1) brightness(0.6);
-}
-
-
-.knob-outer {
-    width: min(80cqw, 80cqh);
-    height: min(80cqw, 80cqh);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    padding: 4px; /* ring thickness — tweak to taste */
-    background: conic-gradient(
-        var(--ring-color, var(--accent)) calc(var(--pct, 0) * 1%),
-        var(--surface-4) 0
-    );
-    transition: background 0.05s linear;
     display: flex;
-    align-items: center;
     justify-content: center;
 }
 
-.knob-outer--muted {
-    background: conic-gradient(var(--text-muted) calc(var(--pct, 0) * 1%), var(--surface-4) 0);
-    opacity: 0.6;
+.button_template .knob-dot {
+    width: 10%;
+    aspect-ratio: 1;
+    margin-top: 8%;
+    border-radius: 50%;
+    background: var(--text-primary);
+}
+
+.button_template .knob-label {
+    position: absolute;
+    font-size: 1.5rem;
+    font-weight: 700;
 }
 
 /* =========================
@@ -1743,24 +1487,6 @@ input[type="color"] {
 .sys-input-wrapper button:hover {
     background: var(--surface-3);
     color: var(--text-primary);
-}
-
-/* =========================
-   TOGGLED STATE
-========================= */
-
-.toggled {
-
-    outline: 10px solid red;
-    outline-offset: -10px;
-    
-}
-
-
-
-.toggled img {
-    filter: contrast(100%);
-    border-radius: 0;
 }
 
 /* =========================
@@ -2131,87 +1857,6 @@ input[type="color"] {
         opacity: 1;
         transform: translateY(0);
     }
-}
-
-/* =========================
-   BUTTON STATES
-========================= */
-
-/* A custom "on" look replaces the default outline. */
-.button_div.toggled.custom-on {
-    outline: none;
-}
-
-.button_div.hold-to-confirm {
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-}
-
-.button_div.hold-to-confirm::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 100%;
-    height: 12%;
-    background: rgba(255, 255, 255, 0.75);
-    transform: scaleX(0);
-    transform-origin: left;
-    pointer-events: none;
-    z-index: 4;
-}
-
-.button_div.holding::after {
-    transform: scaleX(1);
-    transition: transform var(--hold-ms) linear;
-}
-
-.button_div.running {
-    filter: brightness(0.7);
-    cursor: progress;
-}
-
-.button_div.failed {
-    outline: 4px solid orange;
-    outline-offset: -4px;
-}
-
-/* A label pinned to the bottom, on a dark strip, below any knob or slider. */
-.buttons-container .button_div.label-backdrop {
-    padding-bottom: 28px;
-}
-
-.buttons-container .button_div.label-backdrop h3 {
-    position: absolute;
-    bottom: 4px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: 92%;
-    margin: 0;
-    padding: 2px 8px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    background: rgba(0, 0, 0, 0.7);
-    border-radius: var(--radius-pill);
-}
-
-/* a picture behind a tall slider stays round instead of being cropped */
-.buttons-container .button_div.label-backdrop:has(> .slider-track.vertical) > img {
-    height: auto !important;
-    aspect-ratio: 1;
-    border-radius: 50%;
-}
-
-/* the knob's number, over a picture */
-.button_div.knob-over-image .knob-label {
-    padding: 0 6px;
-    color: #ffffff;
-    background: rgba(0, 0, 0, 0.6);
-    border-radius: var(--radius-pill);
 }
 
 /* =========================

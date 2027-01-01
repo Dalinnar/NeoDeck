@@ -57,7 +57,10 @@ const liveState = {
         // this device was removed from the paired ones
         if (response.status === 401) return window.location.assign("/pair");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const { states, app_page } = await response.json();
+        const { states, app_page, appearance } = await response.json();
+
+        // a style chosen in the settings shows up on every open deck
+        Object.assign(document.body.dataset, appearance);
 
         gridManager.buttons.forEach(button => {
             const command = button.getStateCommand();
