@@ -61,6 +61,7 @@ const liveState = {
 
         // a style chosen in the settings shows up on every open deck
         Object.assign(document.body.dataset, appearance);
+        gridManager.reflow();
 
         gridManager.buttons.forEach(button => {
             const command = button.getStateCommand();

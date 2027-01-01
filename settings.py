@@ -78,6 +78,12 @@ _CORE_SCHEMA: dict = {
             "options": ["auto", "track", "fill"],
             "translate": True,
         },
+        "portrait_mode": {
+            "type": "select",
+            "default": "flip",
+            "options": ["flip", "keep"],
+            "translate": True,
+        },
     },
     "neodeck": {
         "server":           {"type": "text",    "default": "flask"},

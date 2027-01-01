@@ -72,6 +72,12 @@ function toPosition({ x, y, w, h }) {
   return { column: x + 1, row: y + 1, endcolumn: x + 1 + w, endrow: y + 1 + h };
 }
 
+// Swaps rows and columns, for a grid shown flipped on a screen held upright.
+// Applying it twice gives the original back.
+function flipAxes({ x, y, w, h }) {
+  return { x: y, y: x, w: h, h: w };
+}
+
 // Grid Manager class
 class GridManager {
   constructor() {
@@ -79,9 +85,31 @@ class GridManager {
     this.grid = null;
     this.rows = 0;
     this.sizeObserver = null;
+    this.flipped = false; // rows and columns swapped to fit a portrait screen
+    this.pageData = null;
+    window.addEventListener("resize", () => this.reflow());
+  }
+
+  // Flip only an upright screen, and only if the buttons get bigger.
+  shouldFlip(pageData) {
+    const { innerWidth: width, innerHeight: height } = window;
+    if (document.body.dataset.portrait !== "flip" || height <= width) return false;
+    const rows = Number(pageData.rows);
+    const cols = Number(pageData.columns);
+    return Math.min(width / rows, height / cols) > Math.min(width / cols, height / rows);
+  }
+
+  // Draw again if turning the screen (or the setting) changed the direction.
+  // An on-screen keyboard also resizes the window, so typing is left alone.
+  reflow() {
+    const typing = document.activeElement?.matches("input, textarea");
+    if (!this.pageData || typing || this.shouldFlip(this.pageData) === this.flipped) return;
+    this.updateGrid(this.pageData);
   }
 
   updateGrid(pageData) {
+    this.pageData = pageData;
+    this.flipped = this.shouldFlip(pageData);
     this.setupBackground(pageData);
     this.setupGridContainer(pageData);
     this.createButtons(pageData);
@@ -113,16 +141,18 @@ class GridManager {
     container.innerHTML = "";
     this.buttons = [];
 
-    const rows = Number(pageData.rows);
-    const cols = Number(pageData.columns);
+    let rows = Number(pageData.rows);
+    let cols = Number(pageData.columns);
     if (!rows || !cols) return;
+    if (this.flipped) [rows, cols] = [cols, rows];
 
     this.rows = rows;
     container.style.aspectRatio = `${cols} / ${rows}`;
-    // Normally the grid stretches to the screen. With square_cells it shrinks
-    // instead, so the cells stay square.
-    container.style.width = pageData.square_cells
-      ? `min(98vw, calc(98vh * ${cols} / ${rows}))`
+    // Normally the grid stretches to the screen. With square_cells, and on an
+    // upright screen, it shrinks instead, so the cells stay square.
+    const portrait = window.innerHeight > window.innerWidth;
+    container.style.width = pageData.square_cells || portrait
+      ? `min(98vw, calc(98dvh * ${cols} / ${rows}))`
       : "";
     container.style.setProperty("--columns", cols);
 
@@ -196,7 +226,8 @@ class GridManager {
       item.buttonData = buttonData;
 
       this.buttons.push(button);
-      this.grid.makeWidget(item, toWidget(buttonData));
+      const widget = toWidget(buttonData);
+      this.grid.makeWidget(item, this.flipped ? flipAxes(widget) : widget);
     });
 
     // GridStack may shift buttons that overlap or fall outside the grid.
@@ -219,7 +250,7 @@ class GridManager {
     if (!moved.length) return;
 
     moved.forEach(node => {
-      Object.assign(node.el.buttonData, toPosition(node));
+      Object.assign(node.el.buttonData, toPosition(this.flipped ? flipAxes(node) : node));
       node.el.drawnAt = this._positionKey(node);
     });
 
@@ -243,7 +274,9 @@ class GridManager {
     const x = Math.floor((clientX - box.left) / (box.width / this.grid.getColumn()));
     const y = Math.floor((clientY - box.top) / (box.height / this.rows));
     const inside = x >= 0 && y >= 0 && x < this.grid.getColumn() && y < this.rows;
-    return inside && this.grid.isAreaEmpty(x, y, 1, 1) ? { column: x + 1, row: y + 1 } : null;
+    if (!inside || !this.grid.isAreaEmpty(x, y, 1, 1)) return null;
+    const cell = this.flipped ? { x: y, y: x } : { x, y };
+    return { column: cell.x + 1, row: cell.y + 1 };
   }
 
   setupAdditionalFeatures() {
@@ -911,7 +944,7 @@ class SliderButton extends BaseButton {
   createTrack(range) {
     const rowSpan = (this.data.endrow || this.data.row) - this.data.row;
     const colSpan = (this.data.endcolumn || this.data.column) - this.data.column;
-    const isVertical = rowSpan > colSpan;
+    const isVertical = (rowSpan > colSpan) !== gridManager.flipped;
 
     const track = document.createElement("div");
     track.classList.add("slider-track", isVertical ? "vertical" : "horizontal");

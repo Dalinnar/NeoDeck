@@ -309,3 +309,6 @@ help__deck_style_graphite=Tuiles mates et plates. Sobre et net.
 help__deck_style_hardware=Touches en relief, voyants LED et faders de mixage.
 help__deck_style_glass=Tuiles translucides sur votre fond d'écran.
 help__deck_style_blocks=Grandes tuiles pleines qui changent de couleur.
+label__portrait_mode=Mode portrait
+option__portrait_mode_flip=Pivoter la grille
+option__portrait_mode_keep=Ne rien changer

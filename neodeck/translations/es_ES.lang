@@ -391,3 +391,6 @@ help__deck_style_graphite=Botones mates y planos. Sobrio y limpio.
 help__deck_style_hardware=Teclas en relieve, luces LED y faders de mezclador.
 help__deck_style_glass=Botones translúcidos sobre tu fondo.
 help__deck_style_blocks=Botones grandes y sólidos que cambian de color.
+label__portrait_mode=Modo vertical
+option__portrait_mode_flip=Girar la cuadrícula
+option__portrait_mode_keep=Dejar como está

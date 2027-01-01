@@ -84,6 +84,7 @@ body {
 .main-container {
     width: 100vw;
     height: 100vh;
+    height: 100dvh; /* what a phone shows, without its address bar */
     background-color: var(--bg);
     display: flex;
     overflow: auto;
@@ -99,6 +100,7 @@ body {
     position: relative;
     width: 98vw;
     max-height: 98vh;
+    max-height: 98dvh;
     min-height: 0;
     margin: auto;
 }

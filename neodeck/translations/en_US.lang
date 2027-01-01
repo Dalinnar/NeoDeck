@@ -392,3 +392,6 @@ help__deck_style_graphite=Flat matte tiles. Quiet and clean.
 help__deck_style_hardware=Raised keys, LED bars, mixer faders.
 help__deck_style_glass=See-through tiles over your wallpaper.
 help__deck_style_blocks=Big solid tiles that change color.
+label__portrait_mode=Portrait mode
+option__portrait_mode_flip=Flip the grid
+option__portrait_mode_keep=Keep as is
