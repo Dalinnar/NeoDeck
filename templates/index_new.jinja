@@ -26,6 +26,8 @@
   <script src="/static/js/button_editor.js"></script>
   <script src="/static/js/button_generator.js"></script>
   <script src="/static/js/button_dialog.js"></script>
+  <script src="/static/js/touch_buttons.js"></script>
+  <script src="/static/js/touch_editor.js"></script>
 
   <script src="/static/js/default_functions.js"></script>
   <script src="/static/js/deck_nav.js"></script>
@@ -40,6 +42,7 @@
   <link rel="stylesheet" href="/static/css/deck.css">
   <link rel="stylesheet" href="/static/css/deck_buttons.css">
   <link rel="stylesheet" href="/static/css/deck_styles.css">
+  <link rel="stylesheet" href="/static/css/deck_touch.css">
 </head>
 
 <body data-started="{{ context['started'] }}" data-style="{{ context['appearance']['style'] }}" data-sliders="{{ context['appearance']['sliders'] }}"
@@ -343,7 +346,7 @@
       document.addEventListener("touchstart", function (event) {
         if (window.isUsingScrollPad) return;
         // Dragging a button in edit mode is not a swipe.
-        startX = event.target.closest(".grid-editing .grid-stack-item")
+        startX = event.target.closest(".grid-editing .grid-stack-item, .gesture-tile")
           ? null : event.touches[0].clientX;
       });
 

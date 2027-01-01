@@ -11,6 +11,7 @@ from . import text  # noqa: F401
 from . import clipboard  # noqa: F401
 from . import macro  # noqa: F401
 from . import utilities  # noqa: F401
+from . import touch  # noqa: F401
 from .core import core
 
 __all__ = ["core"]

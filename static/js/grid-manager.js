@@ -2,6 +2,7 @@
 // Button Factory
 class ButtonFactory {
   static registry = {};
+  static widgets = {}; // "#..." command -> class, see touch_buttons.js
 
   static register(type, classRef) {
     this.registry[type] = classRef;
@@ -15,6 +16,10 @@ class ButtonFactory {
     }
 
     // 2) Botones internos del sistema:
+    if (this.widgets[buttonData.command]) {
+      return new this.widgets[buttonData.command](buttonData, index);
+    }
+
     if (buttonData.custom_generator) {
       return new CustomButton(buttonData, index);
     }

@@ -229,7 +229,7 @@ function createSequenceEditor(localButtonData, savedActions = []) {
         if (e.dataTransfer.types.includes("application/x-reorder")) return;
         const id = e.dataTransfer.getData("text/plain");
         const buttonData = localButtonData?.[id];
-        if (!buttonData || buttonData.command === "__multiaction__") return;
+        if (!buttonData || buttonData.command === "__multiaction__" || buttonData.command?.startsWith("#")) return;
         dropzone.appendChild(buildMultiactionButtonContainer(id, buttonData, localButtonData, dragHandlers));
     });
 

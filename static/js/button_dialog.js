@@ -110,6 +110,9 @@ function findProblem(dialog, kind, template, keep) {
         if (!configured) return { message: getTranslation("ERROR_EMPTY_ACTIONS") };
     }
 
+    const touch = dialog.querySelector(".tab_panel[data-panel=action] > .touch_editor");
+    if (kind === "touch" && touch && !touch.collect()) return { message: getTranslation("TOUCH_EMPTY") };
+
     if (kind === "multiaction" && !dialog.querySelector(".multiaction_editor").collect()) {
         return { message: getTranslation("MULTI_EMPTY") };
     }
@@ -120,6 +123,7 @@ function findProblem(dialog, kind, template, keep) {
 function openButtonDialog({ template, folderName, folderData, column, row, constructorId,
     saved = null, index = null }) {
     const kind = template.command === "__multiaction__" ? "multiaction"
+        : template.command in ButtonFactory.widgets ? "touch"
         : !template.command && template.commands && template.actions ? "actions"
             : "command";
 
@@ -163,6 +167,9 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
     if (kind === "multiaction") {
         panels.action.appendChild(
             createMultiactionEditor(structuredClone(window.buttonData || {}), saved || {}));
+    } else if (kind === "touch") {
+        const editor = createTouchEditor(template, saved, structuredClone(window.buttonData || {}));
+        if (editor) panels.action.appendChild(editor);
     } else if (kind === "actions" || template.inputs?.length) {
         const inputs = createElement("div", "command_inputs");
         panels.action.appendChild(inputs);
@@ -178,6 +185,11 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
     // ---- preview and appearance (the preview reads the action inputs)
     const tile = createButtonTemplate(template);
     aside.appendChild(tile);
+    if (kind === "touch") {
+        const data = saved || template;
+        const icon = data.gestures?.tap?.icon;
+        tile.insertAdjacentHTML("beforeend", touchIcon(icon, "preview_icon"));
+    }
     if (saved) tile.querySelector(".button_image").src = saved.image || "/static/img/empty_img.png";
 
     panels.appearance.appendChild(createCustomizationControls(tile, {
@@ -243,7 +255,9 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
         if (failed) return showProblem({ message: getTranslation("ERROR_UPLOAD"), field: failed });
 
         const place = [template, folderName, folderData, column, row];
-        if (!saved) {
+        if (kind === "touch") {
+            saveTouchButton(...place, saved?.constructor ?? constructorId, saved, index);
+        } else if (!saved) {
             const build = { multiaction: buildMultiactionButton, actions: buildActions, command: buildButton }[kind];
             build(...place, constructorId);
         } else if (kind === "multiaction") {
@@ -262,7 +276,8 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
         submit);
 
     window.dialogopen = true;
-    if (kind === "multiaction") {
+    // buttons are dragged from the menu into these, so they can't be modal
+    if (kind === "multiaction" || root.querySelector(".tab_panel > .touch_editor")) {
         placeBesideMenu(dialog);
         dialog.show();
     } else {

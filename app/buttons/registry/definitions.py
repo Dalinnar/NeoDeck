@@ -273,9 +273,16 @@ class Frontend(Definition):
 
     runs_on_pc = False
 
-    def __init__(self, command, *, blank_img=False, **kwargs):
+    def __init__(self, command, *, blank_img=False, data=None, **kwargs):
+        """`data` makes it a preset of a widget: extra settings a new button
+        starts with, so several buttons may share the widget's command."""
         super().__init__(command, **kwargs)
         self.blank_img = blank_img
+        self.data = dict(data or {})
+
+    @property
+    def command_names(self) -> tuple:
+        return () if self.data else (self.command,)
 
     def validate(self):
         if not self.command.startswith(("$", "#")) and self.command != "__multiaction__":
@@ -285,7 +292,7 @@ class Frontend(Definition):
             self._fail("the placeholders in the command and the inputs differ")
 
     def serialize(self):
-        data = {**super().serialize(), "command": self.command}
+        data = {**super().serialize(), **self.data, "command": self.command}
         if self.blank_img:
             data["blank_img"] = True
         return data
