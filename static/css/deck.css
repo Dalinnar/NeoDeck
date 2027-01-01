@@ -148,9 +148,154 @@ body {
     border-radius: 20px;
 }
 
-/* the library draws dark grey handles, invisible on this theme */
+/* The button being worked on lights up like a focused field in the menu. */
+.grid-editing > .grid-stack-item > .grid-stack-item-content {
+    transition: box-shadow 0.2s;
+}
+
+.grid-editing > .grid-stack-item:hover > .grid-stack-item-content,
+.grid-editing > .grid-stack-item.ui-resizable-resizing > .grid-stack-item-content {
+    box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-glow);
+}
+
+/* =========================
+   EDIT / DELETE CONTROLS
+========================= */
+
+.deck-action {
+    position: absolute;
+    top: 6px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: clamp(24px, 24cqmin, 36px);
+    aspect-ratio: 1;
+    color: var(--text-primary);
+    background: rgba(24, 24, 28, 0.88);
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+
+.deck-action svg {
+    width: 52%;
+    height: 52%;
+}
+
+.deck-action.edit-btn {
+    left: 6px;
+}
+
+.deck-action.delete-btn {
+    right: 6px;
+}
+
+.deck-action:hover,
+.deck-action:focus-visible {
+    color: white;
+    border-color: transparent;
+    transform: translateY(-2px);
+}
+
+.deck-action.edit-btn:hover,
+.deck-action.edit-btn:focus-visible {
+    background: var(--accent);
+    box-shadow: var(--shadow-accent);
+}
+
+.deck-action.delete-btn:hover,
+.deck-action.delete-btn:focus-visible {
+    background: #e5484d;
+    box-shadow: 0 4px 20px rgba(229, 72, 77, 0.35);
+}
+
+.deck-action:active {
+    transform: translateY(0);
+}
+
+/* =========================
+   RESIZE HANDLES
+   Short accent bars on the sides and rounded corner marks, in place of the
+   library's grey arrows.
+========================= */
+
 .grid-editing > .grid-stack-item > .ui-resizable-handle {
-    filter: invert(1) drop-shadow(0 0 2px rgba(255, 255, 255, 0.8));
+    background-image: none;
+    transform: none;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-handle::after {
+    content: "";
+    position: absolute;
+    background: var(--accent);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+    opacity: 0.55;
+    transition: opacity 0.2s, background-color 0.2s;
+}
+
+.grid-editing > .grid-stack-item:hover > .ui-resizable-handle::after {
+    opacity: 1;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-handle:hover::after {
+    background-color: var(--accent-hover);
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-e::after,
+.grid-editing > .grid-stack-item > .ui-resizable-w::after {
+    top: 50%;
+    width: 4px;
+    height: min(28px, 60%);
+    translate: 0 -50%;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-e::after {
+    right: 3px;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-w::after {
+    left: 3px;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-s::after {
+    bottom: 3px;
+    left: 50%;
+    width: min(28px, 60%);
+    height: 4px;
+    translate: -50% 0;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-se::after,
+.grid-editing > .grid-stack-item > .ui-resizable-sw::after {
+    bottom: 2px;
+    width: 16px;
+    height: 16px;
+    background: none;
+    border: solid var(--accent);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-se::after {
+    right: 2px;
+    border-width: 0 4px 4px 0;
+    border-bottom-right-radius: 14px;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-sw::after {
+    left: 2px;
+    border-width: 0 0 4px 4px;
+    border-bottom-left-radius: 14px;
+}
+
+.grid-editing > .grid-stack-item > .ui-resizable-se:hover::after,
+.grid-editing > .grid-stack-item > .ui-resizable-sw:hover::after {
+    background: none;
+    border-color: var(--accent-hover);
 }
 
 /* =========================

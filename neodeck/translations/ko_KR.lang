@@ -293,3 +293,5 @@ NEODECK_config__btn_name=설정
 NEODECK_fullscreen__btn_name=전체 화면
 NEODECK_open_a_folder__btn_name=폴더 열기
 NEODECK_reload_page__btn_name=페이지 새로 고침
+edit_button=버튼 편집
+delete_button=버튼 삭제

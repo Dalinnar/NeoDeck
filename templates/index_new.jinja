@@ -361,8 +361,8 @@
         gridManager.setEditable(!isMenuVisible);
 
         buttons.forEach((button) => {
-          const existingSvg = button.querySelector("svg.delete-btn");
-          const existingEdit = button.querySelector("svg.edit-btn");
+          const existingSvg = button.querySelector(".delete-btn");
+          const existingEdit = button.querySelector(".edit-btn");
 
           if (isMenuVisible) {
             existingSvg?.remove();
@@ -378,49 +378,41 @@
         });
       }
 
-      function createDeleteOverlay(button) {
-        const svg = document.createElement("svg");
-        svg.classList.add("delete-btn");
-        svg.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-           fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>`;
-        Object.assign(svg.style, {
-          position: "absolute", top: "5%", right: "5%",
-          cursor: "pointer", zIndex: 3, stroke: "red",
-          padding: "1%", backgroundColor: "#55555555", borderRadius: "50%",
-        });
-        svg.addEventListener("click", (event) => {
+      const DECK_ICONS = {
+        edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+        delete: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+      };
+
+      // A round-cornered control over a button; its look is in deck.css.
+      function createDeckAction(kind, label, onClick) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = `deck-action ${kind}-btn`;
+        action.title = label;
+        action.setAttribute("aria-label", label);
+        action.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">${DECK_ICONS[kind]}</svg>`;
+        action.addEventListener("click", (event) => {
           event.stopPropagation();
+          onClick();
+        });
+        return action;
+      }
+
+      function createDeleteOverlay(button) {
+        return createDeckAction("delete", getTranslation("delete_button"), () => {
           const { row, column } = button.closest(".grid-stack-item").buttonData;
           if (confirm(getTranslation("delete_button_confirm"))) {
             remove_button_from_grid(row, column);
           }
         });
-        return svg;
       }
 
       function createEditOverlay(button) {
-        const editSvg = document.createElement("svg");
-        editSvg.classList.add("edit-btn");
-        editSvg.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-           fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
-      </svg>`;
-        Object.assign(editSvg.style, {
-          position: "absolute", top: "5%", left: "5%",
-          cursor: "pointer", zIndex: 3, stroke: "dodgerblue",
-          padding: "1%", backgroundColor: "#55555555", borderRadius: "50%",
-        });
-        editSvg.addEventListener("click", (event) => {
-          event.stopPropagation();
+        return createDeckAction("edit", getTranslation("edit_button"), () => {
           const { row, column } = button.closest(".grid-stack-item").buttonData;
           edit_button_in_grid(row, column);
         });
-        return editSvg;
       }
 
       // --- Grid button CRUD ---

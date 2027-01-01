@@ -375,3 +375,5 @@ INSTALL_BUSY=Otra instalación está esperando respuesta en el PC.
 INSTALL_DECLINED=La instalación se rechazó en el PC.
 SERVER_FAILED=El servidor de NeoDeck no pudo ejecutarse.
 SERVER_PORT_IN_USE=Otro programa ya usa el puerto {port}. Elige otro en el menú del icono: Opciones > Editar puerto.
+edit_button=Editar botón
+delete_button=Eliminar botón

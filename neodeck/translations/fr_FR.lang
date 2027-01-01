@@ -293,3 +293,5 @@ NEODECK_config__btn_name=Configuration
 NEODECK_fullscreen__btn_name=Plein écran
 NEODECK_open_a_folder__btn_name=Ouvrir un dossier
 NEODECK_reload_page__btn_name=Recharger la page
+edit_button=Modifier le bouton
+delete_button=Supprimer le bouton
