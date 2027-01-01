@@ -1,6 +1,11 @@
 """The look of the deck chosen in Settings > Appearance, as the deck page and
 its state poll need it."""
+import time
+
 from settings import get_settings
+
+# changes with every start, so an open deck knows its code may be old
+STARTED = str(time.time_ns())
 
 # each one has its rules in static/css/deck_styles.css
 DECK_STYLES = ("graphite", "hardware", "glass", "blocks")

@@ -6,7 +6,7 @@ import os
 from flask import Blueprint, current_app, jsonify, request
 
 from app.buttons.states import read_states
-from app.utils.deck_style import current_appearance
+from app.utils.deck_style import STARTED, current_appearance
 from app.utils.focused_app import get_focused_app, list_open_apps
 
 deck_bp = Blueprint("deck", __name__)
@@ -40,6 +40,7 @@ def deck_state():
         "states": read_states(commands),
         "app_page": _find_app_page(),
         "appearance": current_appearance(),
+        "started": STARTED,
     })
 
 

@@ -7,7 +7,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 
 from app.buttons.catalogue import core
 from app.utils.deck_data import get_temp_scripts
-from app.utils.deck_style import current_appearance
+from app.utils.deck_style import STARTED, current_appearance
 from app.utils.images import get_image_list
 from app.utils.languages import text
 from app.utils.logger import log
@@ -35,6 +35,7 @@ def home():
         "image_list": get_image_list(),
         "temp_scripts": get_temp_scripts(),
         "appearance": current_appearance(),
+        "started": STARTED,
     }
 
     pages_path = _pages_path()
