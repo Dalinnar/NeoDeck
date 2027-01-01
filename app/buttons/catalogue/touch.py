@@ -1,6 +1,6 @@
-"""Ready-made buttons that need a touchscreen: swipe buttons and radial menus
-(static/js/touch_buttons.js). Each one is a starting point: its gestures and
-options can be changed in the button dialog."""
+"""Ready-made buttons that need a touchscreen: swipe buttons, radial menus and
+the now playing tile (static/js/touch_buttons.js). Each one is a starting point:
+its gestures and options can be changed in the button dialog."""
 from .core import core
 
 
@@ -76,3 +76,6 @@ _radial("Power", "power",
         ("moon", "Sleep", "/PCsleep", {"confirm": True}),
         ("power", "Shut down", "/PCshutdown", {"confirm": True}),
         ("reload", "Restart", "/PCrestart", {"confirm": True}))
+
+_preset("#nowplaying", "Now playing", "Large", {"size": [4, 2]})
+_preset("#nowplaying", "Now playing", "Square", {"size": [2, 2]})

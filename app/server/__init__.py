@@ -33,6 +33,7 @@ from settings import get_port, get_settings, save_settings
 from .extensions import socketio
 from .routes_deck import deck_bp
 from .routes_files import files_bp
+from .routes_media import media_bp
 from .routes_misc import misc_bp
 from .routes_pairing import pairing_bp
 from .routes_pages import pages_bp
@@ -98,6 +99,7 @@ def create_app():
     app.register_blueprint(settings_bp)
     app.register_blueprint(misc_bp)
     app.register_blueprint(deck_bp)
+    app.register_blueprint(media_bp)
     app.register_blueprint(pairing_bp)
 
     neodeck_settings = get_settings("neodeck")

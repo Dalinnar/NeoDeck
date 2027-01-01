@@ -112,17 +112,30 @@ function createTouchEditor(template, saved, buttons) {
     return null;
 }
 
+// The largest size up to `wanted` that fits on the page at this cell.
+function fittingSize(folderData, column, row, [width, height]) {
+    const free = (w, h) => column + w - 1 <= folderData.columns && row + h - 1 <= folderData.rows
+        && !folderData.buttons.some(b => {
+            const endcolumn = Math.max(b.endcolumn ?? 0, b.column + 1);
+            const endrow = Math.max(b.endrow ?? 0, b.row + 1);
+            return column < endcolumn && column + w > b.column && row < endrow && row + h > b.row;
+        });
+    const sizes = [[width, height], [Math.min(width, 3), Math.min(height, 2)], [2, 2], [2, 1]];
+    return sizes.find(([w, h]) => w <= width && h <= height && free(w, h)) || [1, 1];
+}
+
 // Creates a touch button, or replaces `saved` at `index`.
 async function saveTouchButton(template, folderName, folderData, column, row, constructorId, saved, index) {
     const dialog = document.getElementById("button_creator_dialog");
     const field = (name) => dialog.querySelector(`.appearance_fields [name="${name}"]`)?.value;
     const image = dialog.querySelector(".button_image").src.replace(window.location.origin, "");
 
+    const [width, height] = saved ? [1, 1] : fittingSize(folderData, column, row, template.size || [1, 1]);
     const obj = {
         command: template.command,
         column,
         row,
-        ...(saved ? savedSize(saved, column, row) : { endcolumn: column + 1, endrow: row + 1 }),
+        ...(saved ? savedSize(saved, column, row) : { endcolumn: column + width, endrow: row + height }),
         background_color: field("background_color") || "#1e1e1e",
         text_color: field("text_color") || "#ffffff",
         btn_text: field("button_text"),

@@ -1,9 +1,10 @@
 /* =========================
-   TOUCH BUTTONS: swipe, radial menu (static/js/touch_buttons.js)
+   TOUCH BUTTONS: swipe, radial menu, now playing (static/js/touch_buttons.js)
    The tiles themselves take the deck style from deck_styles.css.
 ========================= */
 
-.button_div.gesture-tile {
+.button_div.gesture-tile,
+.np-bar {
     touch-action: none;
     cursor: pointer;
 }
@@ -132,6 +133,119 @@
 }
 
 /* =========================
+   NOW PLAYING
+========================= */
+
+.button_div.np-tile {
+    justify-content: flex-end;
+    gap: 4cqh;
+    padding: 6cqmin;
+}
+
+.np-tile .np-art {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+}
+
+.np-tile .np-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.82));
+}
+
+.np-tile.np-idle .np-art {
+    display: none;
+}
+
+.np-tile > :not(.np-art, .deck-action) {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.np-text div {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #ffffff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.np-title {
+    font-size: clamp(12px, 11cqmin, 24px);
+    font-weight: 700;
+}
+
+.np-artist {
+    font-size: clamp(11px, 8cqmin, 18px);
+    opacity: 0.8;
+}
+
+.np-bar {
+    padding: 5px 0;
+}
+
+.np-progress {
+    height: 5px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.25);
+    overflow: hidden;
+}
+
+.np-fill {
+    width: 0;
+    height: 100%;
+    background: #ffffff;
+}
+
+.np-controls {
+    display: flex;
+    justify-content: center;
+    gap: 8cqw;
+}
+
+.np-controls button {
+    display: grid;
+    place-items: center;
+    width: clamp(30px, 24cqmin, 56px);
+    aspect-ratio: 1;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.np-controls button:active {
+    scale: 0.9;
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.np-controls svg {
+    width: 52%;
+    height: 52%;
+}
+
+/* small tiles drop what does not fit */
+@container (max-height: 150px) {
+    .np-artist,
+    .np-bar {
+        display: none;
+    }
+}
+
+@container (max-width: 130px) {
+    .np-controls [data-action="previous"],
+    .np-controls [data-action="next"] {
+        display: none;
+    }
+}
+
+/* =========================
    DIALOG
 ========================= */
 
@@ -165,6 +279,7 @@
 /* a held finger must not select text or open the phone's own menu */
 .gesture-tile,
 .gesture-tile *,
+.np-bar,
 .radial-menu,
 .radial-menu * {
     user-select: none;

@@ -1,7 +1,7 @@
 // touch_buttons.js
-// Buttons that need a touchscreen: "#swipe" (an action per direction) and
-// "#radial" (hold and slide to an option). Their ready-made versions are in
-// app/buttons/catalogue/touch.py; the dialog is touch_editor.js.
+// Buttons that need a touchscreen: "#swipe" (an action per direction),
+// "#radial" (hold and slide to an option) and "#nowplaying". Their ready-made
+// versions are in app/buttons/catalogue/touch.py; the dialog is touch_editor.js.
 //
 // A gesture or option is {icon, actions: [steps], label?, confirm?}, with the
 // same steps as a multi-action button.
@@ -211,7 +211,112 @@ class RadialButton extends TouchButton {
     }
 }
 
+// One poll shared by every now playing tile on screen.
+const nowPlaying = {
+    tiles: new Set(),
+    state: null,
+    timer: null,
+
+    add(tile) {
+        this.tiles.add(tile);
+        // the tile is not on the page yet; poll once it is
+        if (!this.timer) this.timer = setTimeout(() => this.poll());
+    },
+
+    async poll() {
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.tiles.forEach(tile => { if (!tile.element.isConnected) this.tiles.delete(tile); });
+        if (!this.tiles.size) return;
+
+        if (!document.hidden) {
+            try {
+                const response = await fetch("/media/now");
+                if (response.ok) this.state = await response.json();
+            } catch (error) {
+                console.warn("Now playing unavailable:", error);
+            }
+            this.tiles.forEach(tile => tile.show(this.state));
+        }
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.poll(), 1000);
+    },
+
+    async control(action, position) {
+        await fetch("/media/control", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, position }),
+        });
+        setTimeout(() => this.poll(), 250);
+    },
+};
+
+class NowPlayingButton extends TouchButton {
+    addContent() {
+        this.element.classList.add("is-control", "np-tile");
+        this.element.insertAdjacentHTML("beforeend", `
+            <div class="np-art"></div>
+            <div class="np-text"><div class="np-title"></div><div class="np-artist"></div></div>
+            <div class="np-bar"><div class="np-progress"><div class="np-fill"></div></div></div>
+            <div class="np-controls">
+                <button type="button" data-action="previous">${touchIcon("previous")}</button>
+                <button type="button" data-action="playpause">${touchIcon("play")}</button>
+                <button type="button" data-action="next">${touchIcon("next")}</button>
+            </div>`);
+    }
+
+    setupInteractions() {
+        const part = (name) => this.element.querySelector(name);
+        this.element.querySelectorAll("[data-action]").forEach(button =>
+            button.addEventListener("click", () => {
+                if (!window.menu_open) nowPlaying.control(button.dataset.action);
+            }));
+
+        const ratio = (event) => {
+            const box = part(".np-progress").getBoundingClientRect();
+            return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+        };
+        const preview = (event) => part(".np-fill").style.width = `${ratio(event) * 100}%`;
+        this.track(part(".np-bar"), {
+            start: (event) => {
+                this.seeking = true;
+                preview(event);
+            },
+            move: preview,
+            end: (event) => {
+                this.seeking = false;
+                const duration = nowPlaying.state?.duration;
+                if (duration && event.type !== "pointercancel") nowPlaying.control("seek", ratio(event) * duration);
+            },
+        });
+
+        nowPlaying.add(this);
+    }
+
+    show(state) {
+        const part = (name) => this.element.querySelector(name);
+        const active = Boolean(state?.active);
+        this.element.classList.toggle("np-idle", !active);
+        part(".np-title").textContent = active ? state.title : getTranslation("NOTHING_PLAYING");
+        part(".np-artist").textContent = active ? state.artist : "";
+        part(".np-art").style.backgroundImage = active && state.art ? `url(/media/art/${state.art})` : "";
+
+        const toggle = part('[data-action="playpause"]');
+        const icon = active && state.playing ? "pause" : "play";
+        if (toggle.dataset.icon !== icon) {
+            toggle.dataset.icon = icon;
+            toggle.innerHTML = touchIcon(icon);
+        }
+        if (!this.seeking) {
+            const progress = active && state.duration ? (state.position / state.duration) * 100 : 0;
+            part(".np-fill").style.width = `${progress}%`;
+        }
+    }
+}
+
 Object.assign(ButtonFactory.widgets, {
     "#swipe": SwipeButton,
     "#radial": RadialButton,
+    "#nowplaying": NowPlayingButton,
 });

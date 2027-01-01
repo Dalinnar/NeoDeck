@@ -346,7 +346,7 @@
       document.addEventListener("touchstart", function (event) {
         if (window.isUsingScrollPad) return;
         // Dragging a button in edit mode is not a swipe.
-        startX = event.target.closest(".grid-editing .grid-stack-item, .gesture-tile, .radial-menu")
+        startX = event.target.closest(".grid-editing .grid-stack-item, .gesture-tile, .np-tile, .radial-menu")
           ? null : event.touches[0].clientX;
       });
 
