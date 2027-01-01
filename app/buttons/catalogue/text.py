@@ -13,6 +13,13 @@ def press_key(key=""):
     pyautogui.press(key.strip().lower())
 
 
+@core.action("/hotkey", category="Text", name="Keyboard shortcut",
+             inputs=[Text("keys", placeholder="ctrl+shift+t", required=True)],
+             image="key.png", image_size="75%")
+def press_shortcut(keys):
+    keyboard.send(keys.strip().lower())
+
+
 @core.action("/write", category="Text", name="Write text",
              inputs=[TextArea("text", placeholder="Text to type...")],
              image="write.png", image_size="75%")
