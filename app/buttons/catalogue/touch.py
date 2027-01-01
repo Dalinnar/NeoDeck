@@ -1,6 +1,6 @@
-"""Ready-made buttons that need a touchscreen: swipe buttons
-(static/js/touch_buttons.js). Each one is a starting point: its gestures can be
-changed in the button dialog."""
+"""Ready-made buttons that need a touchscreen: swipe buttons and radial menus
+(static/js/touch_buttons.js). Each one is a starting point: its gestures and
+options can be changed in the button dialog."""
 from .core import core
 
 
@@ -20,6 +20,12 @@ def _preset(command, group, name, data):
 def _swipe(name, **gestures):
     _preset("#swipe", "Swipe", name,
             {"gestures": {slot: _step(*step) for slot, step in gestures.items()}})
+
+
+def _radial(name, icon, *items):
+    _preset("#radial", "Radial menu", name, {"icon": icon, "items": [
+        _step(item_icon, command, label=label, **(extra[0] if extra else {}))
+        for item_icon, label, command, *extra in items]})
 
 
 _swipe("Media",
@@ -46,3 +52,27 @@ _swipe("Desktops",
        right=("right", _keys("ctrl+windows+right")),
        up=("windows", _keys("windows+tab")),
        down=("minimize", _keys("windows+down")))
+
+_radial("Media", "play_pause",
+        ("play_pause", "Play", "/mediacontrol_playpause"),
+        ("next", "Next", "/mediacontrol_next"),
+        ("mute", "Mute", _keys("volume mute")),
+        ("previous", "Previous", "/mediacontrol_previous"))
+_radial("Clipboard", "clipboard",
+        ("copy", "Copy", _keys("ctrl+c")),
+        ("paste", "Paste", _keys("ctrl+v")),
+        ("clipboard", "History", _keys("windows+v")),
+        ("cut", "Cut", _keys("ctrl+x")),
+        ("trash", "Clear", "/clearclipboard"))
+_radial("Window", "windows",
+        ("maximize", "Maximize", _keys("windows+up")),
+        ("right", "Snap right", _keys("windows+right")),
+        ("close", "Close", _keys("alt+f4")),
+        ("minimize", "Minimize", _keys("windows+down")),
+        ("left", "Snap left", _keys("windows+left")),
+        ("screenshot", "Capture", _keys("windows+shift+s")))
+_radial("Power", "power",
+        ("lock", "Lock", "/locksession"),
+        ("moon", "Sleep", "/PCsleep", {"confirm": True}),
+        ("power", "Shut down", "/PCshutdown", {"confirm": True}),
+        ("reload", "Restart", "/PCrestart", {"confirm": True}))

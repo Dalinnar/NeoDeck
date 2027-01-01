@@ -1,5 +1,5 @@
 /* =========================
-   TOUCH BUTTONS: swipe (static/js/touch_buttons.js)
+   TOUCH BUTTONS: swipe, radial menu (static/js/touch_buttons.js)
    The tiles themselves take the deck style from deck_styles.css.
 ========================= */
 
@@ -53,6 +53,84 @@
     color: var(--accent);
 }
 
+/* a dot says "hold me" */
+.radial-mark {
+    position: absolute;
+    bottom: 7%;
+    width: 5cqmin;
+    height: 5cqmin;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.55;
+}
+
+.radial-menu {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0, 0, 0, 0.55);
+    touch-action: none;
+}
+
+.radial-item {
+    position: absolute;
+    translate: -50% -50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 76px;
+    height: 76px;
+    padding: 4px;
+    color: #ffffff;
+    background: #26262e;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+    transition: scale 0.1s, background-color 0.1s;
+}
+
+.radial-item svg {
+    width: 26px;
+    height: 26px;
+    pointer-events: none;
+}
+
+.radial-item span {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 600 11px "Segoe UI", system-ui, sans-serif;
+    pointer-events: none;
+}
+
+.radial-item.active,
+.radial-item:hover {
+    scale: 1.15;
+    background: #6d5dfc;
+}
+
+[data-style="hardware"] .radial-item {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.25));
+    border-color: #000000;
+}
+
+[data-style="glass"] .radial-item {
+    background-color: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(14px);
+}
+
+[data-style="glass"] .radial-item.active {
+    background-color: rgba(255, 255, 255, 0.42);
+}
+
+[data-style="blocks"] .radial-item {
+    border: none;
+}
+
 /* =========================
    DIALOG
 ========================= */
@@ -86,7 +164,9 @@
 
 /* a held finger must not select text or open the phone's own menu */
 .gesture-tile,
-.gesture-tile * {
+.gesture-tile *,
+.radial-menu,
+.radial-menu * {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;

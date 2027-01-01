@@ -1,7 +1,7 @@
 // touch_buttons.js
-// Buttons that need a touchscreen: "#swipe" (an action per direction). Its
-// ready-made versions are in app/buttons/catalogue/touch.py; the dialog is
-// touch_editor.js.
+// Buttons that need a touchscreen: "#swipe" (an action per direction) and
+// "#radial" (hold and slide to an option). Their ready-made versions are in
+// app/buttons/catalogue/touch.py; the dialog is touch_editor.js.
 //
 // A gesture or option is {icon, actions: [steps], label?, confirm?}, with the
 // same steps as a multi-action button.
@@ -138,6 +138,80 @@ class SwipeButton extends TouchButton {
     }
 }
 
+const RADIAL_RADIUS = 104;
+const RADIAL_ITEM = 76;
+
+class RadialButton extends TouchButton {
+    addContent() {
+        super.addContent();
+        this.element.classList.add("gesture-tile");
+        if (this.data.image && !this.data.image.includes("empty_img")) this.addImage();
+        else this.element.insertAdjacentHTML("beforeend", touchIcon(this.data.icon, "swipe-center"));
+        this.element.insertAdjacentHTML("beforeend", '<span class="radial-mark"></span>');
+    }
+
+    static close() {
+        document.querySelector(".radial-menu")?.remove();
+    }
+
+    open() {
+        RadialButton.close();
+        const items = this.data.items ?? [];
+        const overlay = document.createElement("div");
+        overlay.className = "radial-menu";
+
+        // around the button, moved inward so nothing leaves the screen
+        const box = this.element.getBoundingClientRect();
+        const reach = RADIAL_RADIUS + RADIAL_ITEM / 2 + 6;
+        const keepInside = (value, size) => size < reach * 2 ? size / 2 : Math.min(size - reach, Math.max(reach, value));
+        const x = keepInside(box.left + box.width / 2, window.innerWidth);
+        const y = keepInside(box.top + box.height / 2, window.innerHeight);
+
+        items.forEach((item, index) => {
+            const angle = (index / items.length) * 2 * Math.PI - Math.PI / 2;
+            const option = document.createElement("button");
+            option.type = "button";
+            option.className = "radial-item";
+            option.style.left = `${x + RADIAL_RADIUS * Math.cos(angle)}px`;
+            option.style.top = `${y + RADIAL_RADIUS * Math.sin(angle)}px`;
+            option.innerHTML = touchIcon(item.icon);
+            const label = document.createElement("span");
+            label.textContent = item.label ?? "";
+            option.appendChild(label);
+            option.addEventListener("click", () => {
+                RadialButton.close();
+                this.run(item);
+            });
+            overlay.appendChild(option);
+        });
+
+        overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) RadialButton.close();
+        });
+        document.body.appendChild(overlay);
+        return overlay;
+    }
+
+    setupInteractions() {
+        let overlay = null;
+        const under = (event) => document.elementFromPoint(event.clientX, event.clientY)?.closest(".radial-item");
+        const highlight = (option) => overlay.querySelectorAll(".radial-item").forEach(
+            item => item.classList.toggle("active", item === option));
+
+        this.track(this.element, {
+            start: () => overlay = this.open(),
+            move: (event) => highlight(under(event)),
+            end: (event, dx, dy) => {
+                const option = under(event);
+                if (option) option.click();
+                // a plain tap leaves the menu open, to tap an option
+                else if (event.type === "pointercancel" || Math.hypot(dx, dy) > SWIPE_DISTANCE) RadialButton.close();
+            },
+        });
+    }
+}
+
 Object.assign(ButtonFactory.widgets, {
     "#swipe": SwipeButton,
+    "#radial": RadialButton,
 });

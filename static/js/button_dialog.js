@@ -187,7 +187,7 @@ function openButtonDialog({ template, folderName, folderData, column, row, const
     aside.appendChild(tile);
     if (kind === "touch") {
         const data = saved || template;
-        const icon = data.gestures?.tap?.icon;
+        const icon = data.icon || data.gestures?.tap?.icon;
         tile.insertAdjacentHTML("beforeend", touchIcon(icon, "preview_icon"));
     }
     if (saved) tile.querySelector(".button_image").src = saved.image || "/static/img/empty_img.png";

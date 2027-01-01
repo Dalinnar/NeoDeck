@@ -1,8 +1,9 @@
 // touch_editor.js
-// The Action tab of swipe buttons, and how touch buttons are
+// The Action tab of swipe buttons and radial menus, and how touch buttons are
 // saved. Fields here have no `name`: the dialog's builders read named controls.
 
 const SWIPE_SLOTS = ["tap", "up", "down", "left", "right"];
+const RADIAL_MAX = 8;
 
 function createIconSelect(value) {
     const select = createElement("select", "icon_select");
@@ -53,10 +54,61 @@ function createSwipeEditor(gestures, buttons) {
     return element;
 }
 
+function createRadialEditor(data, buttons) {
+    const element = createElement("div", "touch_editor");
+    const center = createIconSelect(data.icon);
+    const list = createElement("div", "touch_editor");
+    const add = createActionButton("secondary_button", getTranslation("RADIAL_ADD"), () => addItem({}).open = true);
+    const sync = () => add.disabled = list.childElementCount >= RADIAL_MAX;
+
+    const addItem = (item) => {
+        const slot = createTouchSlot(item.label || getTranslation("RADIAL_OPTION"), item, buttons);
+        const collectSteps = slot.collect;
+
+        const label = createElement("input");
+        label.type = "text";
+        label.value = item.label || "";
+        label.addEventListener("input", () => slot.setTitle(label.value || getTranslation("RADIAL_OPTION")));
+
+        const check = createElement("label", "option_row");
+        const confirmation = createElement("input");
+        confirmation.type = "checkbox";
+        confirmation.checked = Boolean(item.confirm);
+        check.append(confirmation, createElement("span", "", getTranslation("RADIAL_CONFIRM")));
+
+        const remove = createActionButton("secondary_button", getTranslation("RADIAL_REMOVE"), () => {
+            slot.remove();
+            sync();
+        });
+        slot.querySelector("summary").after(createField("LABEL_TEXT", label));
+        slot.append(check, remove);
+
+        slot.collect = () => {
+            const collected = collectSteps();
+            if (!collected) return null;
+            if (confirmation.checked) collected.confirm = true;
+            return { label: label.value.trim(), ...collected };
+        };
+        list.appendChild(slot);
+        sync();
+        return slot;
+    };
+
+    (data.items || []).forEach(addItem);
+    element.append(createField("RADIAL_CENTER", center), list, add);
+
+    element.collect = () => {
+        const items = [...list.children].map(slot => slot.collect()).filter(Boolean);
+        return items.length ? { icon: center.value, items } : null;
+    };
+    return element;
+}
+
 // The editor for a new or saved touch button, or null if it has nothing to set.
 function createTouchEditor(template, saved, buttons) {
     const data = saved || template;
     if (template.command === "#swipe") return createSwipeEditor(data.gestures || {}, buttons);
+    if (template.command === "#radial") return createRadialEditor(data, buttons);
     return null;
 }
 

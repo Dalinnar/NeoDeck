@@ -10,7 +10,7 @@ const liveState = {
     // Never switch pages under the user while they are editing or interacting.
     isBusy() {
         return window.menu_open || Boolean(document.querySelector(
-            "dialog[open], .folder-config, #vt-keyboard-dialog, .holding, .pressing"
+            "dialog[open], .folder-config, #vt-keyboard-dialog, .holding, .radial-menu, .pressing"
         ));
     },
 

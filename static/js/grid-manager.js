@@ -141,6 +141,7 @@ class GridManager {
     const container = document.querySelector(".buttons-container");
     if (!container) return;
 
+    document.querySelector(".radial-menu")?.remove();
     this.grid?.destroy(false);
     this.grid = null;
     container.innerHTML = "";
