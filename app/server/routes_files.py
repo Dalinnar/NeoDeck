@@ -68,7 +68,7 @@ def get_config_file(directory, filename):
         return "Unauthorized", 401
     try:
         filename = os.path.basename(filename)  # Sanitize the filename
-        file_path = os.path.join(current_app.root_path.replace("app", ""), f".config/{directory}", filename)
+        file_path = os.path.join(current_app.BASE_DIR, ".config", directory, filename)
 
         if os.path.isfile(file_path):
             return send_file(file_path, as_attachment=True)
